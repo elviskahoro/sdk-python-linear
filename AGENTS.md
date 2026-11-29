@@ -186,6 +186,11 @@ The RWX `pullfrog-approval` gate (`.rwx/pullfrog.yml`) reviews same-repo PRs to
 main and fails unless the verdict approves. Manual run:
 `rwx run .rwx/pullfrog.yml --init pr=<n>`.
 
+If the gate log says `PROVIDER UNAVAILABLE` (`Add credits to continue`), the
+model provider is out of credits and there is no verdict. Top up credits, rerun
+the gate on the PR head (`--init pr=<n> --init ref=<sha>`), then rerun the
+release workflow. Do not merge with `--admin` unless the owner approves.
+
 ## Roborev review gate
 
 `roborev` is not installed in cloud sandboxes. Commit, then run

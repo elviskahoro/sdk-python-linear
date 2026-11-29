@@ -173,10 +173,16 @@ tasks:
       # runner refuse to check out the PR.
       log=/tmp/pullfrog.log
       # The model sometimes ends without calling set_output (#218); retry then.
+      # An out-of-credits provider never returns a verdict, so retrying is
+      # pointless: say so instead of looking like a rejected PR (still fails closed).
       for attempt in 1 2 3; do
         : > "$log"
         npx --yes "pullfrog@$PULLFROG_VERSION" gha 2>&1 | tee -a "$log" || true
         if grep -q "::pullfrog-output::" "$log"; then break; fi
+        if grep -q "Add credits to continue" "$log"; then
+          echo "PROVIDER UNAVAILABLE: the Pullfrog model provider is out of credits. This is not a review verdict. Top up credits, then rerun: rwx run .rwx/pullfrog.yml --init pr=$PR" >&2
+          exit 1
+        fi
         echo "attempt ${attempt}: no verdict from pullfrog" >&2
       done
 
