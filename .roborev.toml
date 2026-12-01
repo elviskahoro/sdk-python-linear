@@ -5,8 +5,8 @@
 
 # Review with the pi agent via the Vercel AI Gateway.
 agent = "pi"
-# Default for local runs. .rwx/roborev.yml overrides it with sed using the model
-# it selects (GATEWAY_MODEL_DEFAULT there, or the vault's GATEWAY_MODEL_OVERRIDE).
+# Default for local runs. The roborev package overrides it per attempt from the
+# code-review vault var GATEWAY_MODELS.
 model = "vercel/deepseek/deepseek-v4.1-flash-1017"
 
 review_guidelines = """
