@@ -195,8 +195,8 @@ release workflow. Do not merge with `--admin` unless the owner approves.
 
 `roborev` is not installed in cloud sandboxes. Commit, then run
 `RWX_ACCESS_TOKEN="$RWX_ACCESS_TOKEN_ELVISKAHORO" rwx run .rwx/roborev.yml --wait`
-(dispatch-only; uses `.roborev.toml` and the `KILO_API_KEY` in the
-`roborev` vault). It reviews `merge-base(origin/main, HEAD)..HEAD` and fails
+(dispatch-only; uses `.roborev.toml` and the `AI_GATEWAY_API_KEY` and
+`GATEWAY_MODELS` in the `code-review` vault). It reviews `merge-base(origin/main, HEAD)..HEAD` and fails
 unless roborev prints `Review Passed`; read findings with `rwx results` /
 `rwx logs`. Record "skipped" only if `rwx` itself is unavailable.
 
