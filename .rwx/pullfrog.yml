@@ -57,7 +57,7 @@ tasks:
   - key: pullfrog
     use: [code, node]
     cache: false
-    timeout: 45m
+    timeout: 60m
     env:
       PR: ${{ init.pr }}
       PULLFROG_VERSION: 0.1.131
@@ -100,8 +100,8 @@ tasks:
         In summary, list each finding as `path:line - problem - suggested fix`,
         blocking ones first and marked [blocking]. If you approve, say in one or
         two sentences why the PR is safe to merge.
-      # Kilo Gateway (OpenAI-compatible). Model, URL and org come from vars in
-      # the pullfrog vault, so changing them needs no repo change.
+      # Kilo Gateway (OpenAI-compatible), the second attempt. Model, URL and org
+      # come from vars in the pullfrog vault, so changing them needs no repo change.
       OPENAI_COMPATIBLE_BASE_URL: ${{ vaults.pullfrog.vars.KILO_BASE_URL }}
       OPENAI_COMPATIBLE_MODEL: ${{ vaults.pullfrog.vars.KILO_MODEL }}
       OPENAI_COMPATIBLE_HEADERS: "X-KiloCode-OrganizationId: ${{ vaults.pullfrog.vars.KILO_ORG_ID }}"
@@ -113,6 +113,16 @@ tasks:
       export GITHUB_WORKSPACE="$PWD"
       # Exported here, not in env:, so Semgrep's workflow-env-secret rule passes.
       export OPENAI_COMPATIBLE_API_KEY="${{ vaults.pullfrog.secrets.KILO_API_KEY }}"
+      # Vercel AI Gateway key, used by the gateway attempts (Kilo is the second attempt).
+      VERCEL_GATEWAY_API_KEY="${{ vaults.pullfrog.secrets.AI_GATEWAY_API_KEY }}"
+      # Kilo settings from the env: block, restored for the Kilo attempt because
+      # the gateway attempts override them.
+      KILO_URL="${OPENAI_COMPATIBLE_BASE_URL:-}"
+      KILO_MODEL_ID="${OPENAI_COMPATIBLE_MODEL:-}"
+      KILO_KEY="$OPENAI_COMPATIBLE_API_KEY"
+      KILO_HEADERS="${OPENAI_COMPATIBLE_HEADERS:-}"
+      KILO_CONTEXT="${OPENAI_COMPATIBLE_CONTEXT:-}"
+      KILO_MAX_OUTPUT="${OPENAI_COMPATIBLE_MAX_OUTPUT:-}"
       # Short-lived GitHub App token from the pullfrog vault (app
       # rwx-automation-elviskahoro). The runner reads the PR through the
       # Issues API and posts error reports as issue comments, so the app needs
@@ -128,15 +138,11 @@ tasks:
 
       # Build the runner's JSON payload with a PR event, so it reviews the PR
       # (checks out its head, reads its diff) instead of running a bare prompt.
-      # Kept in a file: INPUT_PROMPT is an env var, and one entry over the
-      # per-entry exec limit (E2BIG) would fail the gate without a verdict.
-      pr_file=/tmp/pr.json
-      curl -fsSL -H "Authorization: Bearer $GH_TOKEN" \
+      pr_json=$(curl -fsSL -H "Authorization: Bearer $GH_TOKEN" \
         -H "Accept: application/vnd.github+json" \
-        "https://api.github.com/repos/$GITHUB_REPOSITORY/pulls/$PR" > "$pr_file"
-      export PR_FILE="$pr_file"
-      INPUT_PROMPT=$(node -e '
-        const pr = JSON.parse(require("fs").readFileSync(process.env.PR_FILE, "utf8"));
+        "https://api.github.com/repos/$GITHUB_REPOSITORY/pulls/$PR")
+      INPUT_PROMPT=$(PR_JSON="$pr_json" node -e '
+        const pr = JSON.parse(process.env.PR_JSON);
         process.stdout.write(JSON.stringify({
           "~pullfrog": true,
           version: process.env.PULLFROG_VERSION,
@@ -152,7 +158,7 @@ tasks:
         }));
       ')
       export INPUT_PROMPT
-      echo "Reviewing PR #$PR at $(node -p 'JSON.parse(require("fs").readFileSync(process.env.PR_FILE, "utf8")).head.sha')"
+      echo "Reviewing PR #$PR at $(PR_JSON="$pr_json" node -p 'JSON.parse(process.env.PR_JSON).head.sha')"
 
       # Local stub standing in for pullfrog.com: every request gets 404, which
       # the runner treats as "no stored settings" and falls back to defaults.
@@ -169,29 +175,106 @@ tasks:
       export API_URL=http://127.0.0.1:8787
 
       # pipefail: a runner failure fails the task, so the gate fails closed.
-      # The log lives outside the checkout: a file in the working tree makes the
-      # runner refuse to check out the PR.
-      log=/tmp/pullfrog.log
+      # Neither the gate script nor the runner output touch the disk: the model
+      # has file tools as this same user, so anything under /tmp or the checkout
+      # could be overwritten before the gate runs. The script is read into a shell
+      # variable now, before any attempt, and the output is captured from the
+      # runner's stdout into variables; both reach node through process
+      # substitution (fresh pipes). The runner output still includes what the
+      # model prints, which no file layout can separate from the runner's own line.
+      # ACCEPTED RISK: if the runner exits 0 without emitting its own verdict
+      # (the model never called set_output, #218) and the model, steered by PR
+      # content, prints exactly one bare verdict line, that line is accepted. The
+      # runner offers no nonce, so this gate is not tamper-proof against a
+      # prompt-injected trusted model; the human merge review is the backstop.
+      # The gate script comes from the base branch (main), never the PR head: the
+      # checkout is the PR, so a PR could otherwise rewrite its own gate. It does
+      # not exist on main until the PR that adds it merges; until then this step
+      # fails closed (use the PR-less cli run to review that PR).
+      gate_src=$(curl -fsSL -H "Authorization: Bearer $GH_TOKEN" \
+        "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/main/scripts/pullfrog_gate.js") \
+        && [ -n "$gate_src" ] || { echo "error: cannot load scripts/pullfrog_gate.js from main" >&2; exit 1; }
+      attempt_out=""
       # The model sometimes ends without calling set_output (#218); retry then.
-      # An out-of-credits provider never returns a verdict, so retrying is
-      # pointless: say so instead of looking like a rejected PR (still fails closed).
-      for attempt in 1 2 3; do
-        : > "$log"
-        npx --yes "pullfrog@$PULLFROG_VERSION" gha 2>&1 | tee -a "$log" || true
-        if grep -q "::pullfrog-output::" "$log"; then break; fi
-        if grep -q "Add credits to continue" "$log"; then
-          echo "PROVIDER UNAVAILABLE: the Pullfrog model provider is out of credits. This is not a review verdict. Top up credits, then rerun: rwx run .rwx/pullfrog.yml --init pr=$PR" >&2
-          exit 1
+      # Attempts run in order until one returns a verdict. The order is by
+      # reliability, not cost: a paid model first, then Kilo. Whichever attempt
+      # returns a verdict decides the gate, so do not put an unproven model
+      # first. Do not add free-tier models: they commonly retain or train on
+      # prompts, and the runner env holds the GitHub App token (Contents/PRs
+      # read, Issues write), so keep the app's scope minimal.
+      # The model id and limits also appear in .rwx/roborev.yml and
+      # .roborev.toml (with a vercel/ provider prefix there); change all
+      # together. Entries are validated by check-attempts below.
+      # The retry loop below has no automated test (only the shared checks it
+      # calls do); when editing it, check by hand with a fake runner: no verdict
+      # then verdict, timeout, no gateway key, Kilo env restored after a gateway
+      # attempt.
+      # Format: gateway-id|context|max-output|trusted|timeout (the runner needs
+      # both limits). Only trusted=1 attempts may approve (any model can request
+      # changes, which fails closed). An untrusted model that approves still ends
+      # the loop and fails the gate ("rerun or review manually"); remaining
+      # attempts are skipped by design, so untrusted entries must be last. Trust lives here, in one place. Trusted
+      # attempts get 20m so a large PR can finish.
+      attempts="deepseek/deepseek-v4.1-flash-1017|1048576|262144|1|20m
+      kilo|||1|20m"
+      # No new attempt starts once the budget is spent, so one hung model cannot
+      # block the rest. With the current two-entry table the worst case is two
+      # attempts of 20m30s each (kill grace included), about 41m plus setup. If
+      # entries are added, the budget caps the start of the last attempt:
+      # BUDGET_SECONDS (30m) + 20m30s = about 51m plus setup. The task timeout
+      # is 60m.
+      BUDGET_SECONDS=1800
+      # An untrusted entry followed by any other entry is a config error.
+      node --preserve-symlinks-main <(printf '%s' "$gate_src") check-attempts <<< "$attempts" || exit 1
+      # Without the gateway key only the Kilo attempt runs (fail closed if it
+      # cannot give a verdict either).
+      [ -n "$VERCEL_GATEWAY_API_KEY" ] || echo "warning: AI_GATEWAY_API_KEY unavailable, gateway attempts skipped" >&2
+      attempt=0
+      export INPUT_MODEL=openai-compatible/byok
+      deciding=""
+      deciding_trusted=0
+      start=$SECONDS
+      while IFS='|' read -r -u 3 model ctx maxout trusted attempt_timeout; do
+        model="${model#"${model%%[![:space:]]*}"}"
+        [ -n "$model" ] || continue
+        if [ "$model" != kilo ] && [ -z "$VERCEL_GATEWAY_API_KEY" ]; then continue; fi
+        if [ $((SECONDS - start)) -ge "$BUDGET_SECONDS" ]; then
+          echo "time budget spent, no more attempts" >&2
+          break
         fi
-        echo "attempt ${attempt}: no verdict from pullfrog" >&2
-      done
+        attempt=$((attempt + 1))
+        attempt_out=""
+        if [ "$model" = kilo ]; then
+          export OPENAI_COMPATIBLE_BASE_URL="$KILO_URL"
+          export OPENAI_COMPATIBLE_MODEL="$KILO_MODEL_ID"
+          export OPENAI_COMPATIBLE_API_KEY="$KILO_KEY"
+          if [ -n "$KILO_HEADERS" ]; then export OPENAI_COMPATIBLE_HEADERS="$KILO_HEADERS"; else unset OPENAI_COMPATIBLE_HEADERS; fi
+          if [ -n "$KILO_CONTEXT" ]; then export OPENAI_COMPATIBLE_CONTEXT="$KILO_CONTEXT"; else unset OPENAI_COMPATIBLE_CONTEXT; fi
+          if [ -n "$KILO_MAX_OUTPUT" ]; then export OPENAI_COMPATIBLE_MAX_OUTPUT="$KILO_MAX_OUTPUT"; else unset OPENAI_COMPATIBLE_MAX_OUTPUT; fi
+        else
+          export OPENAI_COMPATIBLE_BASE_URL=https://ai-gateway.vercel.sh/v1
+          export OPENAI_COMPATIBLE_API_KEY="$VERCEL_GATEWAY_API_KEY"
+          export OPENAI_COMPATIBLE_MODEL="$model"
+          export OPENAI_COMPATIBLE_CONTEXT="$ctx"
+          export OPENAI_COMPATIBLE_MAX_OUTPUT="$maxout"
+          # Kilo's org header does not apply to the gateway.
+          unset OPENAI_COMPATIBLE_HEADERS
+        fi
+        echo "attempt ${attempt}: ${model} (trusted=${trusted:-0}, timeout ${attempt_timeout:-10m})" >&2
+        # stdin from /dev/null so npx cannot eat the attempts list; --kill-after
+        # so a node child that ignores SIGTERM cannot hold the pipe open.
+        # A verdict counts only if the runner exited 0 (pipefail), exactly one
+        # line is a bare verdict line and it decodes to a JSON object (the same
+        # check as the gate: check-verdict). A forged line printed by the model
+        # adds a second line or sits inside other text, so it is not accepted; an
+        # undecodable payload counts as no verdict so the next attempt still runs.
+        runner_ok=1
+        attempt_out=$(timeout --kill-after=30s "${attempt_timeout:-10m}" npx --yes "pullfrog@$PULLFROG_VERSION" gha < /dev/null 2>&1 | tee -a /dev/stderr) || runner_ok=0
+        if [ "$runner_ok" = 1 ] && node --preserve-symlinks-main <(printf '%s' "$gate_src") check-verdict <<< "$attempt_out"; then deciding="$model"; deciding_trusted="${trusted:-0}"; break; fi
+        echo "attempt ${attempt} (${model}): no verdict from pullfrog" >&2
+      done 3<<< "$attempts"
+      echo "verdict decided by model: ${deciding:-none}" >&2
 
-      # The gate: decode the single ::pullfrog-output:: line (zero or several fail closed: a forged extra marker must not self-approve) and fail unless approve.
-      LOG="$log" node -e '
-        const log = require("fs").readFileSync(process.env.LOG, "utf8");
-        const hits = [...log.matchAll(/::pullfrog-output::([A-Za-z0-9+\/=]+)/g)];
-        if (hits.length !== 1) { console.error(`expected exactly one verdict, got ${hits.length}`); process.exit(1); }
-        const out = JSON.parse(Buffer.from(hits[0][1], "base64").toString("utf8"));
-        console.log(`\n===== Pullfrog verdict: ${out.approve === true ? "APPROVE" : "CHANGES NEEDED"} =====\n${out.summary}\n`);
-        process.exit(out.approve === true ? 0 : 1);
-      '
+      # The gate: fails unless the last verdict approves and its model is trusted.
+      # Logic and tests: scripts/pullfrog_gate.js (loaded from main, run from memory), tests/test_pullfrog_gate.py.
+      node --preserve-symlinks-main <(printf '%s' "$gate_src") <(printf '%s\n' "$attempt_out") "$deciding" "$deciding_trusted"
