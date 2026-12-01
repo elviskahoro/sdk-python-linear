@@ -3,7 +3,7 @@
 # pullfrog-approval. Run it before pushing:
 #   rwx run .rwx/roborev.yml --wait
 # It reviews local work (committed or not) against origin/main with the model in
-# .roborev.toml (pi + Kilo gateway) and fails when roborev reports findings.
+# .roborev.toml (pi; Vercel AI Gateway, then Kilo as a fallback) and fails when roborev reports findings.
 on:
   cli:
     init:
@@ -38,12 +38,29 @@ tasks:
       GH_TOKEN: ${{ github['elviskahoro'].token }}
       ROBOREV_VERSION: 0.63.0
       PI_VERSION: 1.4.0
-      # Kilo settings come from vars in the roborev vault (no repo change to switch model).
-      KILO_MODEL: ${{ vaults.roborev.vars.KILO_MODEL }}
-      KILO_BASE_URL: ${{ vaults.roborev.vars.KILO_BASE_URL }}
-      KILO_ORG_ID: ${{ vaults.roborev.vars.KILO_ORG_ID }}
-      KILO_CONTEXT: ${{ vaults.roborev.vars.KILO_CONTEXT }}
-      KILO_MAX_OUTPUT: ${{ vaults.roborev.vars.KILO_MAX_OUTPUT }}
+      # Vercel AI Gateway (Kilo is out of credits). Paid model with tool-use and
+      # structured output (no free tier: the diff and repo context go to it, see
+      # .rwx/pullfrog.yml); the key comes from the pullfrog vault's AI_GATEWAY_API_KEY.
+      # Default model; set GATEWAY_MODEL_OVERRIDE in the pullfrog vault to switch
+      # without a repo change. This task reads the pullfrog vault (the
+      # AI_GATEWAY_API_KEY secret and the three *_OVERRIDE vars). The vars must
+      # exist there, empty is fine, or interpolation fails; see AGENTS.md.
+      GATEWAY_MODEL_DEFAULT: deepseek/deepseek-v4.1-flash-1017
+      GATEWAY_MODEL_OVERRIDE: ${{ vaults.pullfrog.vars.GATEWAY_MODEL_OVERRIDE }}
+      GATEWAY_BASE_URL: https://ai-gateway.vercel.sh/v1
+      GATEWAY_CONTEXT_DEFAULT: "1048576"
+      GATEWAY_MAX_OUTPUT_DEFAULT: "262144"
+      # Set both with GATEWAY_MODEL_OVERRIDE: limits of the default model do not
+      # fit another model. Without them an override uses conservative limits.
+      GATEWAY_CONTEXT_OVERRIDE: ${{ vaults.pullfrog.vars.GATEWAY_CONTEXT_OVERRIDE }}
+      GATEWAY_MAX_OUTPUT_OVERRIDE: ${{ vaults.pullfrog.vars.GATEWAY_MAX_OUTPUT_OVERRIDE }}
+      # Waterfall fallback: Kilo, tried when the gateway model gives no usable
+      # verdict. Settings come from the pullfrog vault, like pullfrog.yml.
+      KILO_MODEL: ${{ vaults.pullfrog.vars.KILO_MODEL }}
+      KILO_BASE_URL: ${{ vaults.pullfrog.vars.KILO_BASE_URL }}
+      KILO_ORG_ID: ${{ vaults.pullfrog.vars.KILO_ORG_ID }}
+      KILO_CONTEXT: ${{ vaults.pullfrog.vars.KILO_CONTEXT }}
+      KILO_MAX_OUTPUT: ${{ vaults.pullfrog.vars.KILO_MAX_OUTPUT }}
       ROBOREV_SHA256: c7dbbefed91747b80d04498358fa0207880adb7e2b57c95677214195a3ece887
     run: |
       set -euo pipefail
@@ -57,19 +74,43 @@ tasks:
       # .roborev.toml selects the pi agent; roborev finds no agent without it.
       npm install -g "@earendil-works/pi-coding-agent@${PI_VERSION}"
       pi --version
+      export GATEWAY_MODEL="${GATEWAY_MODEL_OVERRIDE:-$GATEWAY_MODEL_DEFAULT}"
+      # The model id goes into sed and a TOML line: allow only safe characters.
+      [[ $GATEWAY_MODEL =~ ^[A-Za-z0-9._/-]+$ ]] \
+        || { echo "error: invalid GATEWAY_MODEL" >&2; exit 1; }
+      for v in GATEWAY_CONTEXT_OVERRIDE GATEWAY_MAX_OUTPUT_OVERRIDE; do
+        [[ -z ${!v:-} || ${!v} =~ ^[1-9][0-9]*$ ]] || { echo "error: $v must be a positive integer" >&2; exit 1; }
+      done
+      if [ -n "${GATEWAY_MODEL_OVERRIDE:-}" ]; then
+        export GATEWAY_CONTEXT="${GATEWAY_CONTEXT_OVERRIDE:-131072}"
+        export GATEWAY_MAX_OUTPUT="${GATEWAY_MAX_OUTPUT_OVERRIDE:-32768}"
+        [ -n "${GATEWAY_CONTEXT_OVERRIDE:-}" ] && [ -n "${GATEWAY_MAX_OUTPUT_OVERRIDE:-}" ] \
+          || echo "warning: GATEWAY_MODEL_OVERRIDE set without both limit overrides; using conservative limits" >&2
+      else
+        export GATEWAY_CONTEXT="$GATEWAY_CONTEXT_DEFAULT"
+        export GATEWAY_MAX_OUTPUT="$GATEWAY_MAX_OUTPUT_DEFAULT"
+      fi
       # Key is exported here, not in env:, so Semgrep's workflow-env-secret passes.
-      export KILO_API_KEY="${{ vaults.roborev.secrets.KILO_API_KEY }}"
-      [ -n "$KILO_API_KEY" ] || { echo "error: KILO_API_KEY unavailable" >&2; exit 1; }
-      # Register the Kilo gateway as a pi provider (pi has no built-in one).
+      export GATEWAY_API_KEY="${{ vaults.pullfrog.secrets.AI_GATEWAY_API_KEY }}"
+      [ -n "$GATEWAY_API_KEY" ] || { echo "error: AI_GATEWAY_API_KEY unavailable" >&2; exit 1; }
+      export KILO_API_KEY="${{ vaults.pullfrog.secrets.KILO_API_KEY }}"
+      # Register both providers with pi (it has no built-in ones). Kilo is
+      # registered only when its settings exist.
       mkdir -p "$HOME/.pi/agent"
       node -e '
         const e = process.env;
-        require("fs").writeFileSync(e.HOME + "/.pi/agent/models.json", JSON.stringify({providers: {kilo: {
+        const providers = {vercel: {
+          name: "Vercel AI Gateway", baseUrl: e.GATEWAY_BASE_URL, api: "openai-completions",
+          apiKey: "$GATEWAY_API_KEY", authHeader: true,
+          models: [{id: e.GATEWAY_MODEL, name: e.GATEWAY_MODEL, contextWindow: +e.GATEWAY_CONTEXT, maxTokens: +e.GATEWAY_MAX_OUTPUT}]
+        }};
+        if (e.KILO_API_KEY && e.KILO_MODEL && e.KILO_BASE_URL) providers.kilo = {
           name: "Kilo Gateway", baseUrl: e.KILO_BASE_URL, api: "openai-completions",
           apiKey: "$KILO_API_KEY", authHeader: true,
           headers: {"X-KiloCode-OrganizationId": e.KILO_ORG_ID},
           models: [{id: e.KILO_MODEL, name: e.KILO_MODEL, contextWindow: +e.KILO_CONTEXT, maxTokens: +e.KILO_MAX_OUTPUT}]
-        }}}, null, 2));
+        };
+        require("fs").writeFileSync(e.HOME + "/.pi/agent/models.json", JSON.stringify({providers}, null, 2));
       '
       # The clone's credentials are not kept, so authenticate the fetch.
       git -c "http.https://github.com/.extraheader=Authorization: Basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)" \
@@ -82,20 +123,9 @@ tasks:
         git add -A
         git -c user.name=roborev-ci -c user.email=roborev-ci@localhost commit -q -m "local changes under review"
       fi
-      # Select the model from the vault after the commit above, so this edit is
-      # not part of the reviewed diff. .roborev.toml's model line is only a default.
-      sed -i "s|^model = .*|model = \"kilo/${KILO_MODEL}\"|" .roborev.toml
       base="$(git merge-base origin/main HEAD)"
       echo "reviewing ${base}..HEAD"
       git diff --stat "${base}..HEAD" | tail -5
-      # Preflight: roborev hides the agent's stderr, so a broken gateway, key or
-      # model shows up only as "No review output generated". Call pi once
-      # directly and fail with its real output (never the key) if it cannot answer.
-      if ! pi --model "kilo/${KILO_MODEL}" -p "Reply with the single word OK." >pi-preflight.txt 2>&1 || [ ! -s pi-preflight.txt ]; then
-        echo "error: pi agent cannot run (kilo/${KILO_MODEL} via ${KILO_BASE_URL}); its output:" >&2
-        sed "s|${KILO_API_KEY}|***|g" pi-preflight.txt >&2
-        exit 1
-      fi
       # An empty range makes roborev pass without reviewing anything.
       if git diff --quiet "${base}..HEAD"; then
         echo "error: nothing to review in ${base}..HEAD (commit your changes before running)" >&2
@@ -105,17 +135,35 @@ tasks:
       # `roborev ci review` exits 0 even with findings, so gate on the verdict
       # header ("Review Passed" vs "Review Complete"/"Review Failed"). Fails
       # closed if no verdict is printed.
-      # The Kilo model sometimes writes its tool calls as plain text (a
+      # The model sometimes writes its tool calls as plain text (a
       # <｜DSML｜tool_calls> block) instead of calling them, so pi ends the turn
       # with no review (#218). Such output has no verdict, so retry it.
       verdict_ok() {
         grep -q "^## roborev: Review" roborev-output.txt \
           && ! grep -q "^<｜DSML｜\|^<tool_call" roborev-output.txt
       }
-      for attempt in 1 2 3 4; do
-        roborev ci review "${args[@]}" 2>&1 | tee roborev-output.txt || true
-        if verdict_ok; then break; fi
-        echo "attempt ${attempt}: roborev returned no usable verdict" >&2
+      # Waterfall: each model gets up to 2 tries; the first usable verdict wins
+      # (Passed or findings both end the loop). Model order is by reliability.
+      candidates=("vercel/${GATEWAY_MODEL}")
+      [ -n "${KILO_API_KEY:-}" ] && [ -n "${KILO_MODEL:-}" ] && candidates+=("kilo/${KILO_MODEL}")
+      for cand in "${candidates[@]}"; do
+        [[ $cand =~ ^[A-Za-z0-9._/-]+$ ]] || { echo "error: invalid model id" >&2; exit 1; }
+        # Selected after the commit above, so this edit is not in the reviewed diff.
+        sed -i "s|^model = .*|model = \"${cand}\"|" .roborev.toml
+        # Preflight: roborev hides the agent's stderr, so a broken gateway, key or
+        # model shows up only as "No review output generated". Call pi directly
+        # and, if it cannot answer, move to the next model (never print keys).
+        if ! pi --model "$cand" -p "Reply with the single word OK." >pi-preflight.txt 2>&1 || [ ! -s pi-preflight.txt ]; then
+          echo "model ${cand} unavailable; trying the next one. pi output:" >&2
+          node -e 'const fs=require("fs");let t=fs.readFileSync("pi-preflight.txt","utf8");for(const k of [process.env.GATEWAY_API_KEY,process.env.KILO_API_KEY])if(k)t=t.split(k).join("***");process.stderr.write(t)'
+          continue
+        fi
+        for attempt in 1 2; do
+          echo "reviewing with ${cand} (attempt ${attempt})" >&2
+          roborev ci review "${args[@]}" 2>&1 | tee roborev-output.txt || true
+          if verdict_ok; then break 2; fi
+          echo "attempt ${attempt} (${cand}): no usable verdict" >&2
+        done
       done
       if ! verdict_ok; then
         echo "roborev returned no verdict after retries" >&2

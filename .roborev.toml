@@ -3,9 +3,11 @@
 # `review_guidelines` is embedded into every review prompt. Use it to encode
 # deliberate house decisions so the reviewer stops re-flagging them as findings.
 
-# Review with the pi agent via the Kilo gateway (needs KILO_API_KEY in the env).
+# Review with the pi agent via the Vercel AI Gateway.
 agent = "pi"
-model = "kilo/deepseek/deepseek-v4-flash" # default; .rwx/roborev.yml overrides it from the roborev vault var KILO_MODEL
+# Default for local runs. .rwx/roborev.yml overrides it with sed using the model
+# it selects (GATEWAY_MODEL_DEFAULT there, or the vault's GATEWAY_MODEL_OVERRIDE).
+model = "vercel/deepseek/deepseek-v4.1-flash-1017"
 
 review_guidelines = """
 - Everything under gtm_linear/_generated/ is produced
