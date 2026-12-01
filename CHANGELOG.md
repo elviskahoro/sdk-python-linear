@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- Dev-only: CodSpeed benchmarks in `tests/benchmarks/` (pytest-codspeed) and
+  the `.github/workflows/codspeed.yml` workflow that runs them on pull
+  requests and pushes to `main`.
+
 ## [0.11.0] - 2026-11-29
 
 ### Added

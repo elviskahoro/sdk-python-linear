@@ -67,6 +67,7 @@ dev = [
   # .trunk/trunk.yaml enables, so the gate and the audit agree on tach.toml
   # semantics.
   "tach==0.35.1",
+  "pytest-codspeed>=4",
 ]
 
 [tool.pytest.ini_options]
