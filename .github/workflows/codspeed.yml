@@ -9,9 +9,9 @@ on:
   push:
     branches:
       - main
-  pull_request:
+  pull_request: {}
   # Lets CodSpeed trigger backtest runs to build initial history.
-  workflow_dispatch:
+  workflow_dispatch: {}
 
 permissions:
   contents: read
