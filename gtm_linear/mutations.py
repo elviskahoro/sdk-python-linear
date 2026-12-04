@@ -52,10 +52,21 @@ from ._generated.CreateIssueRelation import (
     IssueRelationCreateInput,
     IssueRelationType,
 )
+from ._generated.DeleteComment import (
+    DOCUMENT as DELETE_COMMENT,
+    DeleteCommentResult,
+    DeleteCommentVariables,
+)
 from ._generated.DeleteIssue import (
     DOCUMENT as DELETE_ISSUE,
     DeleteIssueResult,
     DeleteIssueVariables,
+)
+from ._generated.UpdateComment import (
+    DOCUMENT as UPDATE_COMMENT,
+    CommentUpdateInput,
+    UpdateCommentResult,
+    UpdateCommentVariables,
 )
 from ._generated.UpdateIssue import (
     DOCUMENT as UPDATE_ISSUE,
@@ -179,6 +190,42 @@ class LinearMutations:
             dump_variables(CreateCommentVariables(input=comment_input)),
         )
         return CreateCommentResult.model_validate(data).comment_create.comment
+
+    async def update_comment(self, comment_id: str, body: str) -> CommentFields:
+        """Edit a comment's body.
+
+        Args:
+            comment_id: The ID of the comment to update.
+            body: The new comment body, as markdown.
+
+        Returns:
+            The updated comment.
+        """
+        data = await self._client.execute_async(
+            UPDATE_COMMENT,
+            dump_variables(
+                UpdateCommentVariables(
+                    id=comment_id,
+                    input=CommentUpdateInput(body=body),
+                ),
+            ),
+        )
+        return UpdateCommentResult.model_validate(data).comment_update.comment
+
+    async def delete_comment(self, comment_id: str) -> bool:
+        """Delete a comment.
+
+        Args:
+            comment_id: The ID of the comment to delete.
+
+        Returns:
+            True if Linear reported success.
+        """
+        data = await self._client.execute_async(
+            DELETE_COMMENT,
+            dump_variables(DeleteCommentVariables(id=comment_id)),
+        )
+        return DeleteCommentResult.model_validate(data).comment_delete.success
 
     async def find_or_create_issue_label(
         self,

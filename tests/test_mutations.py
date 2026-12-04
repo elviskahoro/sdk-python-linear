@@ -600,3 +600,47 @@ async def test_create_issue_label_sends_color() -> None:
         "name": "C",
         "color": "#00ff00",
     }
+
+
+async def test_update_comment_sends_body_and_returns_comment() -> None:
+    with respx.mock:
+        route = respx.post(API_URL).mock(
+            return_value=httpx.Response(
+                200,
+                json={
+                    "data": {
+                        "commentUpdate": {
+                            "success": True,
+                            "comment": {
+                                "id": "c-1",
+                                "body": "edited",
+                                "url": "https://linear.app/x/comment/c-1",
+                                "createdAt": "2026-01-01T00:00:00.000Z",
+                            },
+                        },
+                    },
+                },
+            ),
+        )
+        async with LinearClient(api_key="key") as client:
+            comment = await LinearMutations(client).update_comment("c-1", "edited")
+
+    assert comment.body == "edited"
+    body = json.loads(route.calls.last.request.read())
+    assert body["variables"] == {"id": "c-1", "input": {"body": "edited"}}
+    assert "commentUpdate" in body["query"]
+
+
+async def test_delete_comment_returns_success_bool() -> None:
+    with respx.mock:
+        route = respx.post(API_URL).mock(
+            return_value=httpx.Response(
+                200,
+                json={"data": {"commentDelete": {"success": True}}},
+            ),
+        )
+        async with LinearClient(api_key="key") as client:
+            assert await LinearMutations(client).delete_comment("c-1") is True
+
+    body = json.loads(route.calls.last.request.read())
+    assert body["variables"] == {"id": "c-1"}
