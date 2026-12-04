@@ -143,18 +143,28 @@ class LinearMutations:
             raise ValueError(error_msg)
         return issue
 
-    async def delete_issue(self, issue_id: str) -> bool:
-        """Archive an issue.
+    async def delete_issue(
+        self,
+        issue_id: str,
+        *,
+        permanently_delete: bool | None = None,
+    ) -> bool:
+        """Archive an issue, or permanently delete it.
 
         Args:
             issue_id: The ID of the issue to delete.
+            permanently_delete: When True, skip Linear's 30-day grace period and
+                delete the issue permanently (admins only). Omitted when None.
 
         Returns:
             True if Linear reported success.
         """
+        variables = DeleteIssueVariables(id=issue_id)
+        if permanently_delete is not None:
+            variables.permanently_delete = permanently_delete
         data = await self._client.execute_async(
             DELETE_ISSUE,
-            dump_variables(DeleteIssueVariables(id=issue_id)),
+            dump_variables(variables),
         )
         return DeleteIssueResult.model_validate(data).issue_delete.success
 

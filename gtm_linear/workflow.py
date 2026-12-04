@@ -733,12 +733,27 @@ class LinearWorkflow:
     def update_issue(self, issue_id: str, update: IssueUpdateInput) -> IssueFields:
         return self._run(self.update_issue_async(issue_id, update))
 
-    async def delete_issue_async(self, issue_id: str) -> bool:
-        return await self._mutations.delete_issue(issue_id)
+    async def delete_issue_async(
+        self,
+        issue_id: str,
+        *,
+        permanently_delete: bool | None = None,
+    ) -> bool:
+        return await self._mutations.delete_issue(
+            issue_id,
+            permanently_delete=permanently_delete,
+        )
 
     @_sync_doc(LinearMutations.delete_issue)
-    def delete_issue(self, issue_id: str) -> bool:
-        return self._run(self.delete_issue_async(issue_id))
+    def delete_issue(
+        self,
+        issue_id: str,
+        *,
+        permanently_delete: bool | None = None,
+    ) -> bool:
+        return self._run(
+            self.delete_issue_async(issue_id, permanently_delete=permanently_delete),
+        )
 
     async def create_comment_async(self, issue_id: str, body: str) -> CommentFields:
         return await self._mutations.create_comment(issue_id, body)

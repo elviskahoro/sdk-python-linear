@@ -204,6 +204,24 @@ async def test_delete_issue_returns_success_bool() -> None:
             assert await LinearMutations(client).delete_issue("iss-1") is True
 
 
+async def test_delete_issue_permanently_delete_sent_only_when_set() -> None:
+    with respx.mock:
+        route = respx.post(API_URL).mock(
+            return_value=httpx.Response(
+                200,
+                json={"data": {"issueDelete": {"success": True}}},
+            ),
+        )
+        async with LinearClient(api_key="key") as client:
+            mutations = LinearMutations(client)
+            await mutations.delete_issue("iss-1")
+            await mutations.delete_issue("iss-1", permanently_delete=True)
+
+    omitted, sent = (json.loads(c.request.read())["variables"] for c in route.calls)
+    assert omitted == {"id": "iss-1"}
+    assert sent == {"id": "iss-1", "permanentlyDelete": True}
+
+
 async def test_create_comment() -> None:
     with respx.mock:
         route = respx.post(API_URL).mock(
