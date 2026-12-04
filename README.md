@@ -193,6 +193,7 @@ Importable from `gtm_linear`:
 | `IssueCommentConnection`, `IssueAttachmentConnection` | model | Paginated issue context collections |
 | `IssueRelationConnection`, `IssueInverseRelationConnection` | model | Paginated outgoing and incoming issue relations |
 | `IssueCreateInput` | input | `title`, `teamId`, optional `description`, `labelIds`, `priority`, `assigneeId`, `projectId`, `stateId` |
+| `ProjectCreateInput` | input | `name`, `teamIds`, optional `description`, `targetDate`, `leadId`, `statusId` |
 | `IssueUpdateInput` | input | Optional `title`, `description`, `labelIds`, `priority`, `assigneeId`, `projectId`, `stateId` |
 | `IssueLabelCreateInput` | input | Required `name`; optional `teamId` (omit for a workspace-level label), `color`, `description` |
 | `AttachmentCreateInput` | input | Required `issueId`, `url`, `title`; optional `subtitle` and schema-supported metadata |
@@ -470,6 +471,8 @@ Pydantic validation errors.
 | `create_issue(input_)` | `IssueCreateInput` | `Issue` (full) | `ValueError` if API returns no issue; `LinearAPIError` on transport failure |
 | `update_issue(issue_id, update)` | `str`, `IssueUpdateInput` | `Issue` (full) | `ValueError` if API returns no issue; `LinearAPIError` on transport failure |
 | `delete_issue(issue_id)` | `str` | `bool` (success flag) | `LinearAPIError` on transport failure |
+| `create_project(input_)` | `ProjectCreateInput` | `ProjectFields` | `ValueError` if no project returned |
+| `delete_project(project_id)` | `str` | `bool` (success flag; trashes, restorable) | `LinearAPIError` on transport failure |
 | `create_comment(issue_id, body)` | `str`, `str` | `Comment` (full) | `ValueError` if API returns no comment; `LinearAPIError` on transport failure |
 | `update_comment(comment_id, body)` | `str`, `str` | `Comment` (full) | Pydantic validation error for malformed response; `LinearAPIError` on transport failure |
 | `delete_comment(comment_id)` | `str` | `bool` (success flag) | Pydantic validation error for malformed response; `LinearAPIError` on transport failure |

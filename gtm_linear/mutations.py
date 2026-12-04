@@ -59,6 +59,12 @@ from ._generated.CreateIssueRelation import (
     IssueRelationCreateInput,
     IssueRelationType,
 )
+from ._generated.CreateProject import (
+    DOCUMENT as CREATE_PROJECT,
+    CreateProjectResult,
+    CreateProjectVariables,
+    ProjectCreateInput,
+)
 from ._generated.DeleteAttachment import (
     DOCUMENT as DELETE_ATTACHMENT,
     DeleteAttachmentResult,
@@ -78,6 +84,11 @@ from ._generated.DeleteIssueLabel import (
     DOCUMENT as DELETE_ISSUE_LABEL,
     DeleteIssueLabelResult,
     DeleteIssueLabelVariables,
+)
+from ._generated.DeleteProject import (
+    DOCUMENT as DELETE_PROJECT,
+    DeleteProjectResult,
+    DeleteProjectVariables,
 )
 from ._generated.FileUpload import (
     DOCUMENT as FILE_UPLOAD,
@@ -116,6 +127,7 @@ if TYPE_CHECKING:
         IssueFields,
         IssueLabelRefFields,
         IssueRelationFields,
+        ProjectFields,
     )
     from .client import LinearClient
 
@@ -278,6 +290,44 @@ class LinearMutations:
             dump_variables(variables),
         )
         return DeleteIssueResult.model_validate(data).issue_delete.success
+
+    async def create_project(self, input_: ProjectCreateInput) -> ProjectFields:
+        """Create a new project.
+
+        Args:
+            input_: The project to create. ``name`` and ``team_ids`` are required
+                by Linear.
+
+        Returns:
+            The newly created project.
+
+        Raises:
+            ValueError: If the API reports success but returns no project.
+        """
+        data = await self._client.execute_async(
+            CREATE_PROJECT,
+            dump_variables(CreateProjectVariables(input=input_)),
+        )
+        project = CreateProjectResult.model_validate(data).project_create.project
+        if project is None:
+            error_msg = "Failed to create project: API did not return a project object"
+            raise ValueError(error_msg)
+        return project
+
+    async def delete_project(self, project_id: str) -> bool:
+        """Delete (trash) a project; Linear can restore it later.
+
+        Args:
+            project_id: The ID of the project to delete.
+
+        Returns:
+            True if Linear reported success.
+        """
+        data = await self._client.execute_async(
+            DELETE_PROJECT,
+            dump_variables(DeleteProjectVariables(id=project_id)),
+        )
+        return DeleteProjectResult.model_validate(data).project_delete.success
 
     async def create_comment(self, issue_id: str, body: str) -> CommentFields:
         """Comment on an issue.

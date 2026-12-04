@@ -246,6 +246,19 @@ root = "issueDelete"
 variables = { id = "String!", permanentlyDelete = "Boolean" }
 arguments = { id = "$id", permanentlyDelete = "$permanentlyDelete" }
 
+[operations.CreateProject]
+kind = "mutation"
+root = "projectCreate"
+fragment = "ProjectFields"
+variables = { input = "ProjectCreateInput!" }
+arguments = { input = "$input" }
+
+[operations.DeleteProject]
+kind = "mutation"
+root = "projectDelete"
+variables = { id = "String!" }
+arguments = { id = "$id" }
+
 [operations.DeleteAttachment]
 kind = "mutation"
 root = "attachmentDelete"
