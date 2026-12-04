@@ -175,15 +175,15 @@ class LinearMutations:
         """
         fields: dict[str, object] = {}
         if state_id is not None:
-            fields["state_id"] = state_id
+            fields["stateId"] = state_id
         if label_ids is not None:
-            fields["label_ids"] = label_ids
+            fields["labelIds"] = label_ids
         data = await self._client.execute_async(
             UPDATE_ISSUE_STATE_LABELS,
             dump_variables(
                 UpdateIssueStateLabelsVariables(
                     id=issue_id,
-                    input=StateLabelsUpdateInput(**fields),
+                    input=StateLabelsUpdateInput.model_validate(fields),
                 ),
             ),
         )
