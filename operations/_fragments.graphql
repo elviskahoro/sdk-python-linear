@@ -112,6 +112,18 @@ fragment AttachmentFields on Attachment {
   metadata
 }
 
+fragment UploadFileFields on UploadFile {
+  assetUrl
+  contentType
+  filename
+  size
+  uploadUrl
+  headers {
+    key
+    value
+  }
+}
+
 fragment AttachmentLookupIssueFields on Issue {
   id
   identifier
