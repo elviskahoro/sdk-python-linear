@@ -45,6 +45,15 @@ fields = ["id", "body", "url", "createdAt"]
 user = "UserFields"
 externalUser = ["id", "displayName", "name", "email"]
 
+[fragments.CommentWithIssueFields]
+on = "Comment"
+fields = ["id", "body", "url", "createdAt", "updatedAt"]
+[fragments.CommentWithIssueFields.expand]
+user = "UserFields"
+externalUser = ["id", "displayName", "name", "email"]
+issue = ["id", "identifier", "title", "url"]
+parent = ["id"]
+
 [fragments.IssueContextAttachmentFields]
 on = "Attachment"
 fields = ["id", "title", "url", "source", "sourceType", "metadata", "createdAt"]
@@ -217,6 +226,12 @@ root = "issueDelete"
 variables = { id = "String!" }
 arguments = { id = "$id" }
 
+[operations.DeleteAttachment]
+kind = "mutation"
+root = "attachmentDelete"
+variables = { id = "String!" }
+arguments = { id = "$id" }
+
 [operations.CreateComment]
 kind = "mutation"
 root = "commentCreate"
@@ -244,6 +259,19 @@ fragment = "IssueLabelRefFields"
 variables = { input = "IssueLabelCreateInput!" }
 arguments = { input = "$input" }
 
+[operations.UpdateIssueLabel]
+kind = "mutation"
+root = "issueLabelUpdate"
+fragment = "IssueLabelRefFields"
+variables = { id = "String!", input = "IssueLabelUpdateInput!" }
+arguments = { id = "$id", input = "$input" }
+
+[operations.DeleteIssueLabel]
+kind = "mutation"
+root = "issueLabelDelete"
+variables = { id = "String!" }
+arguments = { id = "$id" }
+
 [operations.CreateAttachment]
 kind = "mutation"
 root = "attachmentCreate"
@@ -261,10 +289,27 @@ arguments = { input = "$input" }
 [operations.ListIssueComments]
 kind = "query"
 root = "issue"
-variables = { id = "String!", first = "Int!", after = "String", includeArchived = "Boolean!" }
+variables = { id = "String!", first = "Int!", after = "String", includeArchived = "Boolean!", filter = "CommentFilter" }
 arguments = { id = "$id" }
 [operations.ListIssueComments.connection]
 field = "comments"
+fragment = "IssueContextCommentFields"
+arguments = { first = "$first", after = "$after", includeArchived = "$includeArchived", filter = "$filter" }
+
+[operations.GetComment]
+kind = "query"
+root = "comment"
+fragment = "CommentWithIssueFields"
+variables = { id = "String!" }
+arguments = { id = "$id" }
+
+[operations.ListCommentChildren]
+kind = "query"
+root = "comment"
+variables = { id = "String!", first = "Int!", after = "String", includeArchived = "Boolean!" }
+arguments = { id = "$id" }
+[operations.ListCommentChildren.connection]
+field = "children"
 fragment = "IssueContextCommentFields"
 arguments = { first = "$first", after = "$after", includeArchived = "$includeArchived" }
 
