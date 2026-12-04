@@ -27,17 +27,6 @@ from ._generated.CreateAttachment import (
     CreateAttachmentResult,
     CreateAttachmentVariables,
 )
-from ._generated.CreateProject import (
-    DOCUMENT as CREATE_PROJECT,
-    CreateProjectResult,
-    CreateProjectVariables,
-    ProjectCreateInput,
-)
-from ._generated.DeleteProject import (
-    DOCUMENT as DELETE_PROJECT,
-    DeleteProjectResult,
-    DeleteProjectVariables,
-)
 from ._generated.CreateComment import (
     DOCUMENT as CREATE_COMMENT,
     CommentCreateInput,
@@ -63,10 +52,21 @@ from ._generated.CreateIssueRelation import (
     IssueRelationCreateInput,
     IssueRelationType,
 )
+from ._generated.CreateProject import (
+    DOCUMENT as CREATE_PROJECT,
+    CreateProjectResult,
+    CreateProjectVariables,
+    ProjectCreateInput,
+)
 from ._generated.DeleteIssue import (
     DOCUMENT as DELETE_ISSUE,
     DeleteIssueResult,
     DeleteIssueVariables,
+)
+from ._generated.DeleteProject import (
+    DOCUMENT as DELETE_PROJECT,
+    DeleteProjectResult,
+    DeleteProjectVariables,
 )
 from ._generated.UpdateIssue import (
     DOCUMENT as UPDATE_ISSUE,

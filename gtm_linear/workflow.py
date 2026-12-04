@@ -16,8 +16,8 @@ if TYPE_CHECKING:
 
     from ._generated.CreateAttachment import AttachmentCreateInput
     from ._generated.CreateIssue import IssueCreateInput
-    from ._generated.CreateProject import ProjectCreateInput
     from ._generated.CreateIssueRelation import IssueRelationCreateInput
+    from ._generated.CreateProject import ProjectCreateInput
     from ._generated.ListIssueComments import ListIssueCommentsResultIssueComments
     from ._generated.ListIssueLabels import ListIssueLabelsResultIssueLabels
     from ._generated.ListIssues import ListIssuesResultIssues
@@ -29,10 +29,10 @@ if TYPE_CHECKING:
         AttachmentLookupIssueFields,
         CommentFields,
         IssueFields,
-        ProjectFields,
         IssueLabelRefFields,
         IssueRelationFields,
         IssueSearchResultFields,
+        ProjectFields,
         ProjectRefFields,
         TeamFields,
         UserFields,
