@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- `update_comment(comment_id, body)` and `delete_comment(comment_id)` on
+  `LinearMutations` and `LinearWorkflow` (`commentUpdate` / `commentDelete`).
+
 ## [0.11.0] - 2026-11-29
 
 ### Added
