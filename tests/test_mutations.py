@@ -802,3 +802,66 @@ async def test_update_issue_state_and_labels_sends_only_given_fields() -> None:
     }
     assert issue.state.name == "Done"
     assert issue.labels.nodes == []
+
+
+async def test_create_project_sends_input_and_returns_project() -> None:
+    from gtm_linear._generated.CreateProject import ProjectCreateInput
+
+    project = {
+        "id": "p1",
+        "name": "Roadmap",
+        "url": "https://linear.app/p1",
+        "slugId": "abc",
+        "description": "",
+        "targetDate": None,
+        "status": {"id": "s1", "name": "Planned", "type": "planned"},
+    }
+    with respx.mock:
+        route = respx.post(API_URL).mock(
+            return_value=httpx.Response(
+                200,
+                json={
+                    "data": {
+                        "projectCreate": {"success": True, "project": project},
+                    },
+                },
+            ),
+        )
+        async with LinearClient(api_key="key") as client:
+            result = await LinearMutations(client).create_project(
+                ProjectCreateInput(name="Roadmap", team_ids=["t1"]),
+            )
+    assert result.id == "p1"
+    sent = json.loads(route.calls.last.request.read())["variables"]["input"]
+    assert sent == {"name": "Roadmap", "teamIds": ["t1"]}
+
+
+async def test_create_project_raises_when_no_project_returned() -> None:
+    from gtm_linear._generated.CreateProject import ProjectCreateInput
+
+    with respx.mock:
+        respx.post(API_URL).mock(
+            return_value=httpx.Response(
+                200,
+                json={"data": {"projectCreate": {"success": False, "project": None}}},
+            ),
+        )
+        async with LinearClient(api_key="key") as client:
+            with pytest.raises(ValueError, match="did not return a project"):
+                await LinearMutations(client).create_project(
+                    ProjectCreateInput(name="x", team_ids=["t1"]),
+                )
+
+
+async def test_delete_project_returns_success_bool() -> None:
+    with respx.mock:
+        route = respx.post(API_URL).mock(
+            return_value=httpx.Response(
+                200,
+                json={"data": {"projectDelete": {"success": True}}},
+            ),
+        )
+        async with LinearClient(api_key="key") as client:
+            assert await LinearMutations(client).delete_project("p1") is True
+    sent = json.loads(route.calls.last.request.read())["variables"]
+    assert sent == {"id": "p1"}
