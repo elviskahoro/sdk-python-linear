@@ -139,6 +139,7 @@ async def test_issue_context_page_exposes_typed_nodes_and_forwards_options(
         "first": 7,
         "after": "previous-cursor",
         "includeArchived": True,
+        **({"filter": None} if connection == "comments" else {}),
     }
 
 
@@ -426,3 +427,21 @@ async def test_issue_context_comment_exposes_external_author() -> None:
     assert page.nodes[0].user is None
     assert page.nodes[0].external_user is not None
     assert page.nodes[0].external_user.display_name == "Reporter"
+
+
+async def test_issue_comments_forward_server_side_body_filter() -> None:
+    body_filter = {"body": {"contains": "deploy"}}
+    with respx.mock:
+        route = respx.post(API_URL).mock(
+            return_value=httpx.Response(
+                200,
+                json=_response("comments", [_comment("comment-1")]),
+            ),
+        )
+        async with LinearClient(api_key="key") as client:
+            queries = LinearQueries(client)
+            await queries.list_issue_comments_page("ENG-123", filter=body_filter)
+            [c async for c in queries.iter_issue_comments("ENG-123", filter=body_filter)]
+
+    for call in route.calls:
+        assert json.loads(call.request.content)["variables"]["filter"] == body_filter
