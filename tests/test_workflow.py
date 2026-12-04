@@ -137,6 +137,16 @@ async def test_async_facade_delegates_every_query_and_mutation(
     monkeypatch.setattr(LinearMutations, "delete_issue", mutation("delete_issue", True))
     monkeypatch.setattr(
         LinearMutations,
+        "archive_issue",
+        mutation("archive_issue", True),
+    )
+    monkeypatch.setattr(
+        LinearMutations,
+        "unarchive_issue",
+        mutation("unarchive_issue", True),
+    )
+    monkeypatch.setattr(
+        LinearMutations,
         "create_project",
         mutation("create_project", "project"),
     )
@@ -209,6 +219,8 @@ async def test_async_facade_delegates_every_query_and_mutation(
         assert await linear.add_issue_label_async("i", "l") == "issue"
         assert await linear.remove_issue_label_async("i", "l") == "issue"
         assert await linear.delete_issue_async("i") is True
+        assert await linear.archive_issue_async("i") is True
+        assert await linear.unarchive_issue_async("i") is True
         assert await linear.create_project_async(cast("Any", "p")) == "project"
         assert await linear.delete_project_async("p") is True
         assert await linear.create_comment_async("i", "body") == "comment"
@@ -262,6 +274,8 @@ async def test_async_facade_delegates_every_query_and_mutation(
         "add_issue_label",
         "remove_issue_label",
         "delete_issue",
+        "archive_issue",
+        "unarchive_issue",
         "create_project",
         "delete_project",
         "create_comment",
@@ -315,6 +329,8 @@ def test_sync_wrappers_inherit_docstrings_without_wraps_binding() -> None:
         (LinearWorkflow.add_issue_label, LinearMutations.add_issue_label),
         (LinearWorkflow.remove_issue_label, LinearMutations.remove_issue_label),
         (LinearWorkflow.delete_issue, LinearMutations.delete_issue),
+        (LinearWorkflow.archive_issue, LinearMutations.archive_issue),
+        (LinearWorkflow.unarchive_issue, LinearMutations.unarchive_issue),
         (LinearWorkflow.create_project, LinearMutations.create_project),
         (LinearWorkflow.delete_project, LinearMutations.delete_project),
         (LinearWorkflow.create_comment, LinearMutations.create_comment),

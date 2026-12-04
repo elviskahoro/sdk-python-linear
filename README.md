@@ -471,6 +471,8 @@ Pydantic validation errors.
 | `create_issue(input_)` | `IssueCreateInput` | `Issue` (full) | `ValueError` if API returns no issue; `LinearAPIError` on transport failure |
 | `update_issue(issue_id, update)` | `str`, `IssueUpdateInput` | `Issue` (full) | `ValueError` if API returns no issue; `LinearAPIError` on transport failure |
 | `delete_issue(issue_id)` | `str` | `bool` (success flag) | `LinearAPIError` on transport failure |
+| `archive_issue(issue_id)` | `str` | `bool` (success flag) | `LinearAPIError` on transport failure |
+| `unarchive_issue(issue_id)` | `str` | `bool` (success flag) | `LinearAPIError` on transport failure |
 | `create_project(input_)` | `ProjectCreateInput` | `ProjectFields` | `ValueError` if no project returned |
 | `delete_project(project_id)` | `str` | `bool` (success flag; trashes, restorable) | `LinearAPIError` on transport failure |
 | `create_comment(issue_id, body)` | `str`, `str` | `Comment` (full) | `ValueError` if API returns no comment; `LinearAPIError` on transport failure |

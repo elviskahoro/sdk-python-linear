@@ -23,6 +23,11 @@ from ._generated.AddIssueLabel import (
     AddIssueLabelResult,
     AddIssueLabelVariables,
 )
+from ._generated.ArchiveIssue import (
+    DOCUMENT as ARCHIVE_ISSUE,
+    ArchiveIssueResult,
+    ArchiveIssueVariables,
+)
 from ._generated.CliResolveLabel import (
     DOCUMENT as RESOLVE_LABEL,
     CliResolveLabelResult,
@@ -99,6 +104,11 @@ from ._generated.RemoveIssueLabel import (
     DOCUMENT as REMOVE_ISSUE_LABEL,
     RemoveIssueLabelResult,
     RemoveIssueLabelVariables,
+)
+from ._generated.UnarchiveIssue import (
+    DOCUMENT as UNARCHIVE_ISSUE,
+    UnarchiveIssueResult,
+    UnarchiveIssueVariables,
 )
 from ._generated.UpdateComment import (
     DOCUMENT as UPDATE_COMMENT,
@@ -342,6 +352,36 @@ class LinearMutations:
             dump_variables(variables),
         )
         return DeleteIssueResult.model_validate(data).issue_delete.success
+
+    async def archive_issue(self, issue_id: str) -> bool:
+        """Archive an issue (recoverable, unlike ``delete_issue``).
+
+        Args:
+            issue_id: The ID of the issue to archive.
+
+        Returns:
+            True if Linear reported success.
+        """
+        data = await self._client.execute_async(
+            ARCHIVE_ISSUE,
+            dump_variables(ArchiveIssueVariables(id=issue_id)),
+        )
+        return ArchiveIssueResult.model_validate(data).issue_archive.success
+
+    async def unarchive_issue(self, issue_id: str) -> bool:
+        """Restore a previously archived issue.
+
+        Args:
+            issue_id: The ID of the issue to unarchive.
+
+        Returns:
+            True if Linear reported success.
+        """
+        data = await self._client.execute_async(
+            UNARCHIVE_ISSUE,
+            dump_variables(UnarchiveIssueVariables(id=issue_id)),
+        )
+        return UnarchiveIssueResult.model_validate(data).issue_unarchive.success
 
     async def create_project(self, input_: ProjectCreateInput) -> ProjectFields:
         """Create a new project.

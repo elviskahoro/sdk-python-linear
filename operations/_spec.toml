@@ -267,6 +267,18 @@ root = "issueDelete"
 variables = { id = "String!", permanentlyDelete = "Boolean" }
 arguments = { id = "$id", permanentlyDelete = "$permanentlyDelete" }
 
+[operations.ArchiveIssue]
+kind = "mutation"
+root = "issueArchive"
+variables = { id = "String!" }
+arguments = { id = "$id" }
+
+[operations.UnarchiveIssue]
+kind = "mutation"
+root = "issueUnarchive"
+variables = { id = "String!" }
+arguments = { id = "$id" }
+
 [operations.CreateProject]
 kind = "mutation"
 root = "projectCreate"
