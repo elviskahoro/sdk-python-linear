@@ -203,6 +203,7 @@ class LinearQueries:
         after: str | None = None,
         *,
         include_archived: bool = False,
+        filter: dict[str, Any] | None = None,  # noqa: A002
     ) -> ListIssueCommentsResultIssueComments:
         """Fetch one cursor page of issue comments, including author context.
 
@@ -211,6 +212,8 @@ class LinearQueries:
             first: Maximum comments to return.
             after: Cursor from a previous page's ``page_info.end_cursor``.
             include_archived: Whether to include archived comments.
+            filter: A Linear ``CommentFilter`` as a plain ``dict[str, Any]``, e.g.
+                ``{"body": {"contains": "deploy"}}``, applied server-side.
 
         Returns:
             The page with typed comment nodes and cursor metadata. A missing issue
@@ -225,6 +228,7 @@ class LinearQueries:
                         first=first,
                         after=after,
                         include_archived=include_archived,
+                        filter=filter,
                     ),
                 ),
             )
@@ -254,8 +258,12 @@ class LinearQueries:
         page_size: int = 50,
         limit: int | None = None,
         include_archived: bool = False,
+        filter: dict[str, Any] | None = None,  # noqa: A002
     ) -> AsyncIterator[IssueContextCommentFields]:
-        """Iterate every comment on an issue, following cursors automatically."""
+        """Iterate every comment on an issue, following cursors automatically.
+
+        ``filter`` is a ``CommentFilter`` dict applied server-side.
+        """
         validate_pagination_options(page_size, limit)
 
         async def fetch(cursor: str | None) -> ListIssueCommentsResultIssueComments:
@@ -264,6 +272,7 @@ class LinearQueries:
                 first=page_size,
                 after=cursor,
                 include_archived=include_archived,
+                filter=filter,
             )
 
         return paginate(fetch, limit=limit)

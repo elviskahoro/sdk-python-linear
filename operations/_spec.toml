@@ -254,12 +254,12 @@ arguments = { input = "$input" }
 [operations.ListIssueComments]
 kind = "query"
 root = "issue"
-variables = { id = "String!", first = "Int!", after = "String", includeArchived = "Boolean!" }
+variables = { id = "String!", first = "Int!", after = "String", includeArchived = "Boolean!", filter = "CommentFilter" }
 arguments = { id = "$id" }
 [operations.ListIssueComments.connection]
 field = "comments"
 fragment = "IssueContextCommentFields"
-arguments = { first = "$first", after = "$after", includeArchived = "$includeArchived" }
+arguments = { first = "$first", after = "$after", includeArchived = "$includeArchived", filter = "$filter" }
 
 [operations.ListIssueAttachments]
 kind = "query"
