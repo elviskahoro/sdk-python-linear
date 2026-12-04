@@ -1,5 +1,5 @@
-mutation DeleteIssue($id: String!) {
-  issueDelete(id: $id) {
+mutation DeleteIssue($id: String!, $permanentlyDelete: Boolean) {
+  issueDelete(id: $id, permanentlyDelete: $permanentlyDelete) {
     success
   }
 }

@@ -62,6 +62,11 @@ from ._generated.DeleteAttachment import (
     DeleteAttachmentResult,
     DeleteAttachmentVariables,
 )
+from ._generated.DeleteComment import (
+    DOCUMENT as DELETE_COMMENT,
+    DeleteCommentResult,
+    DeleteCommentVariables,
+)
 from ._generated.DeleteIssue import (
     DOCUMENT as DELETE_ISSUE,
     DeleteIssueResult,
@@ -76,6 +81,12 @@ from ._generated.RemoveIssueLabel import (
     DOCUMENT as REMOVE_ISSUE_LABEL,
     RemoveIssueLabelResult,
     RemoveIssueLabelVariables,
+)
+from ._generated.UpdateComment import (
+    DOCUMENT as UPDATE_COMMENT,
+    CommentUpdateInput,
+    UpdateCommentResult,
+    UpdateCommentVariables,
 )
 from ._generated.UpdateIssue import (
     DOCUMENT as UPDATE_ISSUE,
@@ -236,18 +247,28 @@ class LinearMutations:
         )
         return DeleteAttachmentResult.model_validate(data).attachment_delete.success
 
-    async def delete_issue(self, issue_id: str) -> bool:
-        """Archive an issue.
+    async def delete_issue(
+        self,
+        issue_id: str,
+        *,
+        permanently_delete: bool | None = None,
+    ) -> bool:
+        """Archive an issue, or permanently delete it.
 
         Args:
             issue_id: The ID of the issue to delete.
+            permanently_delete: When True, skip Linear's 30-day grace period and
+                delete the issue permanently (admins only). Omitted when None.
 
         Returns:
             True if Linear reported success.
         """
+        variables = DeleteIssueVariables(id=issue_id)
+        if permanently_delete is not None:
+            variables.permanently_delete = permanently_delete
         data = await self._client.execute_async(
             DELETE_ISSUE,
-            dump_variables(DeleteIssueVariables(id=issue_id)),
+            dump_variables(variables),
         )
         return DeleteIssueResult.model_validate(data).issue_delete.success
 
@@ -272,6 +293,42 @@ class LinearMutations:
             dump_variables(CreateCommentVariables(input=comment_input)),
         )
         return CreateCommentResult.model_validate(data).comment_create.comment
+
+    async def update_comment(self, comment_id: str, body: str) -> CommentFields:
+        """Edit a comment's body.
+
+        Args:
+            comment_id: The ID of the comment to update.
+            body: The new comment body, as markdown.
+
+        Returns:
+            The updated comment.
+        """
+        data = await self._client.execute_async(
+            UPDATE_COMMENT,
+            dump_variables(
+                UpdateCommentVariables(
+                    id=comment_id,
+                    input=CommentUpdateInput(body=body),
+                ),
+            ),
+        )
+        return UpdateCommentResult.model_validate(data).comment_update.comment
+
+    async def delete_comment(self, comment_id: str) -> bool:
+        """Delete a comment.
+
+        Args:
+            comment_id: The ID of the comment to delete.
+
+        Returns:
+            True if Linear reported success.
+        """
+        data = await self._client.execute_async(
+            DELETE_COMMENT,
+            dump_variables(DeleteCommentVariables(id=comment_id)),
+        )
+        return DeleteCommentResult.model_validate(data).comment_delete.success
 
     async def find_or_create_issue_label(
         self,
