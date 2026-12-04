@@ -52,31 +52,31 @@ from ._generated.CreateIssueRelation import (
     IssueRelationCreateInput,
     IssueRelationType,
 )
-from ._generated.DeleteComment import (
-    DOCUMENT as DELETE_COMMENT,
-    DeleteCommentResult,
-    DeleteCommentVariables,
-)
 from ._generated.DeleteAttachment import (
     DOCUMENT as DELETE_ATTACHMENT,
     DeleteAttachmentResult,
     DeleteAttachmentVariables,
+)
+from ._generated.DeleteComment import (
+    DOCUMENT as DELETE_COMMENT,
+    DeleteCommentResult,
+    DeleteCommentVariables,
 )
 from ._generated.DeleteIssue import (
     DOCUMENT as DELETE_ISSUE,
     DeleteIssueResult,
     DeleteIssueVariables,
 )
+from ._generated.DeleteIssueLabel import (
+    DOCUMENT as DELETE_ISSUE_LABEL,
+    DeleteIssueLabelResult,
+    DeleteIssueLabelVariables,
+)
 from ._generated.UpdateComment import (
     DOCUMENT as UPDATE_COMMENT,
     CommentUpdateInput,
     UpdateCommentResult,
     UpdateCommentVariables,
-)
-from ._generated.DeleteIssueLabel import (
-    DOCUMENT as DELETE_ISSUE_LABEL,
-    DeleteIssueLabelResult,
-    DeleteIssueLabelVariables,
 )
 from ._generated.UpdateIssue import (
     DOCUMENT as UPDATE_ISSUE,
