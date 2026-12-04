@@ -281,12 +281,12 @@ class LinearClient:
 
         if not isinstance(body, dict):
             error_msg = "Invalid response format: expected a JSON object"
-            raise LinearResponseError(error_msg)
+            raise LinearResponseError(error_msg, headers=headers)
 
         if "data" not in body:
             # Previously escaped as a bare KeyError, bypassing the error contract.
             error_msg = "Invalid response format: no 'data' key"
-            raise LinearResponseError(error_msg)
+            raise LinearResponseError(error_msg, headers=headers)
 
         return body["data"]
 

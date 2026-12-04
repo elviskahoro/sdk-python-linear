@@ -1,0 +1,12 @@
+query ListCommentChildren($id: String!, $first: Int!, $after: String, $includeArchived: Boolean!) {
+  comment(id: $id) {
+    children(first: $first, after: $after, includeArchived: $includeArchived) {
+      nodes {
+        ...IssueContextCommentFields
+      }
+      pageInfo {
+        ...PageInfoFields
+      }
+    }
+  }
+}

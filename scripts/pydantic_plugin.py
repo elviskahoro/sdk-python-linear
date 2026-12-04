@@ -155,6 +155,7 @@ class PydanticPlugin(PythonPlugin):
         "UserFilter": PythonType("dict[str, Any]", imports=[("typing", "Any")]),
         "ProjectFilter": PythonType("dict[str, Any]", imports=[("typing", "Any")]),
         "IssueLabelFilter": PythonType("dict[str, Any]", imports=[("typing", "Any")]),
+        "CommentFilter": PythonType("dict[str, Any]", imports=[("typing", "Any")]),
     }
 
     def _print_scalar_type(self, type_: GraphQLScalar) -> str:
