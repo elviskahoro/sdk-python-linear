@@ -127,6 +127,16 @@ async def test_async_facade_delegates_every_query_and_mutation(
     monkeypatch.setattr(LinearMutations, "delete_issue", mutation("delete_issue", True))
     monkeypatch.setattr(
         LinearMutations,
+        "create_project",
+        mutation("create_project", "project"),
+    )
+    monkeypatch.setattr(
+        LinearMutations,
+        "delete_project",
+        mutation("delete_project", True),
+    )
+    monkeypatch.setattr(
+        LinearMutations,
         "create_comment",
         mutation("create_comment", "comment"),
     )
@@ -177,6 +187,8 @@ async def test_async_facade_delegates_every_query_and_mutation(
         assert await linear.create_issue_async(cast("Any", "create")) == "issue"
         assert await linear.update_issue_async("i", cast("Any", "update")) == "issue"
         assert await linear.delete_issue_async("i") is True
+        assert await linear.create_project_async(cast("Any", "p")) == "project"
+        assert await linear.delete_project_async("p") is True
         assert await linear.create_comment_async("i", "body") == "comment"
         assert (
             await linear.create_attachment_async(
@@ -224,6 +236,8 @@ async def test_async_facade_delegates_every_query_and_mutation(
         "create_issue",
         "update_issue",
         "delete_issue",
+        "create_project",
+        "delete_project",
         "create_comment",
         "create_attachment",
         "create_issue_relation",

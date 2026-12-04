@@ -653,7 +653,7 @@ async def test_create_project_raises_when_no_project_returned() -> None:
 
 async def test_delete_project_returns_success_bool() -> None:
     with respx.mock:
-        respx.post(API_URL).mock(
+        route = respx.post(API_URL).mock(
             return_value=httpx.Response(
                 200,
                 json={"data": {"projectDelete": {"success": True}}},
@@ -661,3 +661,5 @@ async def test_delete_project_returns_success_bool() -> None:
         )
         async with LinearClient(api_key="key") as client:
             assert await LinearMutations(client).delete_project("p1") is True
+    sent = json.loads(route.calls.last.request.read())["variables"]
+    assert sent == {"id": "p1"}

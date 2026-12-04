@@ -193,6 +193,7 @@ Importable from `gtm_linear`:
 | `IssueCommentConnection`, `IssueAttachmentConnection` | model | Paginated issue context collections |
 | `IssueRelationConnection`, `IssueInverseRelationConnection` | model | Paginated outgoing and incoming issue relations |
 | `IssueCreateInput` | input | `title`, `teamId`, optional `description`, `labelIds`, `priority`, `assigneeId`, `projectId`, `stateId` |
+| `ProjectCreateInput` | input | `name`, `teamIds`, optional `description`, `targetDate`, `leadId`, `statusId` |
 | `IssueUpdateInput` | input | Optional `title`, `description`, `labelIds`, `priority`, `assigneeId`, `projectId`, `stateId` |
 | `IssueLabelCreateInput` | input | Required `name`; optional `teamId` (omit for a workspace-level label), `color`, `description` |
 | `AttachmentCreateInput` | input | Required `issueId`, `url`, `title`; optional `subtitle` and schema-supported metadata |

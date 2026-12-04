@@ -18,6 +18,7 @@ from ._generated.CreateIssueRelation import (
     IssueRelationCreateInput,
     IssueRelationType,
 )
+from ._generated.CreateProject import ProjectCreateInput
 from ._generated.ListIssueAttachments import (
     ListIssueAttachmentsResultIssueAttachments as IssueAttachmentConnection,
 )
@@ -89,6 +90,7 @@ __all__ = [
     "IssueContextComment",
     "IssueContextRelation",
     "IssueCreateInput",
+    "ProjectCreateInput",
     "IssueInverseRelationConnection",
     "IssueLabel",
     "IssueLabelCreateInput",
