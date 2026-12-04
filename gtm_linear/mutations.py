@@ -62,11 +62,22 @@ from ._generated.DeleteIssue import (
     DeleteIssueResult,
     DeleteIssueVariables,
 )
+from ._generated.DeleteIssueLabel import (
+    DOCUMENT as DELETE_ISSUE_LABEL,
+    DeleteIssueLabelResult,
+    DeleteIssueLabelVariables,
+)
 from ._generated.UpdateIssue import (
     DOCUMENT as UPDATE_ISSUE,
     IssueUpdateInput,
     UpdateIssueResult,
     UpdateIssueVariables,
+)
+from ._generated.UpdateIssueLabel import (
+    DOCUMENT as UPDATE_ISSUE_LABEL,
+    IssueLabelUpdateInput,
+    UpdateIssueLabelResult,
+    UpdateIssueLabelVariables,
 )
 from .models import dump_variables
 
@@ -272,6 +283,43 @@ class LinearMutations:
             created,
         ).issue_label_create.issue_label
 
+    async def update_issue_label(
+        self,
+        label_id: str,
+        input_: IssueLabelUpdateInput,
+    ) -> IssueLabelRefFields:
+        """Update a label (rename, recolor, ...).
+
+        Args:
+            label_id: The ID of the label to update.
+            input_: Only the fields set on the input are sent.
+
+        Returns:
+            The updated label (``id`` and ``name``).
+        """
+        data = await self._client.execute_async(
+            UPDATE_ISSUE_LABEL,
+            dump_variables(UpdateIssueLabelVariables(id=label_id, input=input_)),
+        )
+        return UpdateIssueLabelResult.model_validate(
+            data,
+        ).issue_label_update.issue_label
+
+    async def delete_issue_label(self, label_id: str) -> bool:
+        """Delete a label.
+
+        Args:
+            label_id: The ID of the label to delete.
+
+        Returns:
+            Linear's ``success`` flag; ``False`` is not raised as an exception.
+        """
+        data = await self._client.execute_async(
+            DELETE_ISSUE_LABEL,
+            dump_variables(DeleteIssueLabelVariables(id=label_id)),
+        )
+        return DeleteIssueLabelResult.model_validate(data).issue_label_delete.success
+
     async def create_attachment(
         self,
         input_: AttachmentCreateInput,
@@ -321,6 +369,7 @@ __all__ = [
     "CommentCreateInput",
     "IssueCreateInput",
     "IssueLabelCreateInput",
+    "IssueLabelUpdateInput",
     "IssueRelationCreateInput",
     "IssueRelationType",
     "IssueUpdateInput",

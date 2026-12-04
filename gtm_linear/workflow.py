@@ -23,6 +23,7 @@ if TYPE_CHECKING:
     from ._generated.ListWorkflowStates import ListWorkflowStatesResultWorkflowStates
     from ._generated.SearchIssues import SearchIssuesResultSearchIssues
     from ._generated.UpdateIssue import IssueUpdateInput
+    from ._generated.UpdateIssueLabel import IssueLabelUpdateInput
     from ._generated.fragments import (
         AttachmentFields,
         AttachmentLookupIssueFields,
@@ -793,6 +794,28 @@ class LinearWorkflow:
         color: str | None = None,
     ) -> IssueLabelRefFields:
         return self._run(self.create_issue_label_async(team_id, name, color))
+
+    async def update_issue_label_async(
+        self,
+        label_id: str,
+        input_: IssueLabelUpdateInput,
+    ) -> IssueLabelRefFields:
+        return await self._mutations.update_issue_label(label_id, input_)
+
+    @_sync_doc(LinearMutations.update_issue_label)
+    def update_issue_label(
+        self,
+        label_id: str,
+        input_: IssueLabelUpdateInput,
+    ) -> IssueLabelRefFields:
+        return self._run(self.update_issue_label_async(label_id, input_))
+
+    async def delete_issue_label_async(self, label_id: str) -> bool:
+        return await self._mutations.delete_issue_label(label_id)
+
+    @_sync_doc(LinearMutations.delete_issue_label)
+    def delete_issue_label(self, label_id: str) -> bool:
+        return self._run(self.delete_issue_label_async(label_id))
 
     async def create_attachment_async(
         self,
