@@ -271,6 +271,8 @@ def test_sync_wrappers_inherit_docstrings_without_wraps_binding() -> None:
         (LinearWorkflow.create_issue, LinearMutations.create_issue),
         (LinearWorkflow.update_issue, LinearMutations.update_issue),
         (LinearWorkflow.delete_issue, LinearMutations.delete_issue),
+        (LinearWorkflow.create_project, LinearMutations.create_project),
+        (LinearWorkflow.delete_project, LinearMutations.delete_project),
         (LinearWorkflow.create_comment, LinearMutations.create_comment),
         (LinearWorkflow.create_attachment, LinearMutations.create_attachment),
         (LinearWorkflow.create_issue_label, LinearMutations.create_issue_label),

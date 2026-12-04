@@ -16,6 +16,7 @@ if TYPE_CHECKING:
 
     from ._generated.CreateAttachment import AttachmentCreateInput
     from ._generated.CreateIssue import IssueCreateInput
+    from ._generated.CreateProject import ProjectCreateInput
     from ._generated.CreateIssueRelation import IssueRelationCreateInput
     from ._generated.ListIssueComments import ListIssueCommentsResultIssueComments
     from ._generated.ListIssueLabels import ListIssueLabelsResultIssueLabels
@@ -28,6 +29,7 @@ if TYPE_CHECKING:
         AttachmentLookupIssueFields,
         CommentFields,
         IssueFields,
+        ProjectFields,
         IssueLabelRefFields,
         IssueRelationFields,
         IssueSearchResultFields,
@@ -739,6 +741,20 @@ class LinearWorkflow:
     @_sync_doc(LinearMutations.delete_issue)
     def delete_issue(self, issue_id: str) -> bool:
         return self._run(self.delete_issue_async(issue_id))
+
+    async def create_project_async(self, input_: ProjectCreateInput) -> ProjectFields:
+        return await self._mutations.create_project(input_)
+
+    @_sync_doc(LinearMutations.create_project)
+    def create_project(self, input_: ProjectCreateInput) -> ProjectFields:
+        return self._run(self.create_project_async(input_))
+
+    async def delete_project_async(self, project_id: str) -> bool:
+        return await self._mutations.delete_project(project_id)
+
+    @_sync_doc(LinearMutations.delete_project)
+    def delete_project(self, project_id: str) -> bool:
+        return self._run(self.delete_project_async(project_id))
 
     async def create_comment_async(self, issue_id: str, body: str) -> CommentFields:
         return await self._mutations.create_comment(issue_id, body)

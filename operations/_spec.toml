@@ -217,6 +217,19 @@ root = "issueDelete"
 variables = { id = "String!" }
 arguments = { id = "$id" }
 
+[operations.CreateProject]
+kind = "mutation"
+root = "projectCreate"
+fragment = "ProjectFields"
+variables = { input = "ProjectCreateInput!" }
+arguments = { input = "$input" }
+
+[operations.DeleteProject]
+kind = "mutation"
+root = "projectDelete"
+variables = { id = "String!" }
+arguments = { id = "$id" }
+
 [operations.CreateComment]
 kind = "mutation"
 root = "commentCreate"
