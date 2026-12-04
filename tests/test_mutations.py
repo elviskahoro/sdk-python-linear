@@ -616,22 +616,12 @@ async def test_create_issue_label_sends_color() -> None:
     }
 
 
-async def test_update_issue_state_and_labels_sends_only_given_fields() -> None:
-    payload = {
-        "id": "iss-1",
-        "identifier": "ENG-1",
-        "state": {"id": "st-2", "name": "Done"},
-        "labels": {"nodes": []},
-    }
-
 async def test_update_issue_label_sends_only_set_fields() -> None:
     with respx.mock:
         route = respx.post(API_URL).mock(
             return_value=httpx.Response(
                 200,
                 json={
-                    "data": {"issueUpdate": {"success": True, "issue": payload}},
-
                     "data": {
                         "issueLabelUpdate": {
                             "success": True,
@@ -642,20 +632,6 @@ async def test_update_issue_label_sends_only_set_fields() -> None:
             ),
         )
         async with LinearClient(api_key="key") as client:
-            issue = await LinearMutations(client).update_issue_state_and_labels(
-                "iss-1",
-                state_id="st-2",
-                label_ids=[],
-            )
-
-    body = json.loads(route.calls.last.request.read())
-    assert body["variables"] == {
-        "id": "iss-1",
-        "input": {"stateId": "st-2", "labelIds": []},
-    }
-    assert issue.state.name == "Done"
-    assert issue.labels.nodes == []
-
             label = await LinearMutations(client).update_issue_label(
                 "l1",
                 IssueLabelUpdateInput(name="new"),
@@ -675,3 +651,35 @@ async def test_delete_issue_label_returns_success_bool() -> None:
         )
         async with LinearClient(api_key="key") as client:
             assert await LinearMutations(client).delete_issue_label("l1") is True
+
+
+async def test_update_issue_state_and_labels_sends_only_given_fields() -> None:
+    payload = {
+        "id": "iss-1",
+        "identifier": "ENG-1",
+        "state": {"id": "st-2", "name": "Done"},
+        "labels": {"nodes": []},
+    }
+    with respx.mock:
+        route = respx.post(API_URL).mock(
+            return_value=httpx.Response(
+                200,
+                json={
+                    "data": {"issueUpdate": {"success": True, "issue": payload}},
+                },
+            ),
+        )
+        async with LinearClient(api_key="key") as client:
+            issue = await LinearMutations(client).update_issue_state_and_labels(
+                "iss-1",
+                state_id="st-2",
+                label_ids=[],
+            )
+
+    body = json.loads(route.calls.last.request.read())
+    assert body["variables"] == {
+        "id": "iss-1",
+        "input": {"stateId": "st-2", "labelIds": []},
+    }
+    assert issue.state.name == "Done"
+    assert issue.labels.nodes == []

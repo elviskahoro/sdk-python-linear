@@ -73,17 +73,17 @@ from ._generated.UpdateIssue import (
     UpdateIssueResult,
     UpdateIssueVariables,
 )
-from ._generated.UpdateIssueStateLabels import (
-    DOCUMENT as UPDATE_ISSUE_STATE_LABELS,
-    IssueUpdateInput as StateLabelsUpdateInput,
-    UpdateIssueStateLabelsResult,
-    UpdateIssueStateLabelsVariables,
-)
 from ._generated.UpdateIssueLabel import (
     DOCUMENT as UPDATE_ISSUE_LABEL,
     IssueLabelUpdateInput,
     UpdateIssueLabelResult,
     UpdateIssueLabelVariables,
+)
+from ._generated.UpdateIssueStateLabels import (
+    DOCUMENT as UPDATE_ISSUE_STATE_LABELS,
+    IssueUpdateInput as StateLabelsUpdateInput,
+    UpdateIssueStateLabelsResult,
+    UpdateIssueStateLabelsVariables,
 )
 from .models import dump_variables
 
