@@ -471,6 +471,8 @@ Pydantic validation errors.
 | `update_issue(issue_id, update)` | `str`, `IssueUpdateInput` | `Issue` (full) | `ValueError` if API returns no issue; `LinearAPIError` on transport failure |
 | `delete_issue(issue_id)` | `str` | `bool` (success flag) | `LinearAPIError` on transport failure |
 | `create_comment(issue_id, body)` | `str`, `str` | `Comment` (full) | `ValueError` if API returns no comment; `LinearAPIError` on transport failure |
+| `update_comment(comment_id, body)` | `str`, `str` | `Comment` (full) | Pydantic validation error for malformed response; `LinearAPIError` on transport failure |
+| `delete_comment(comment_id)` | `str` | `bool` (success flag) | Pydantic validation error for malformed response; `LinearAPIError` on transport failure |
 | `find_or_create_issue_label(team_id, name)` | `str`, `str` | `IssueLabel` (`id` and `name`) | Pydantic validation error for malformed response; `LinearAPIError` on API failure |
 | `create_attachment(input_)` | `AttachmentCreateInput` | `Attachment` (typed projection) | Pydantic validation error for malformed response; `LinearAPIError` on API failure |
 | `create_issue_relation(input_)` | `IssueRelationCreateInput` | `IssueRelation` (both issue identifiers included) | Pydantic validation error for malformed response; `LinearAPIError` on API failure |
