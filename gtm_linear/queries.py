@@ -42,6 +42,11 @@ from ._generated.GetIssue import (
     GetIssueResult,
     GetIssueVariables,
 )
+from ._generated.GetIssueStateLabels import (
+    DOCUMENT as GET_ISSUE_STATE_LABELS,
+    GetIssueStateLabelsResult,
+    GetIssueStateLabelsVariables,
+)
 from ._generated.GetTeam import (
     DOCUMENT as GET_TEAM,
     GetTeamResult,
@@ -155,6 +160,7 @@ if TYPE_CHECKING:
     from ._generated.fragments import (
         IssueFields,
         IssueLabelRefFields,
+        IssueStateLabelsFields,
         ProjectRefFields,
         TeamFields,
         UserFields,
@@ -206,6 +212,35 @@ class LinearQueries:
         if not data.get("issue"):
             return None
         return GetIssueResult.model_validate(data).issue
+
+    async def get_issue_state_and_labels(
+        self,
+        issue_id: str,
+    ) -> IssueStateLabelsFields | None:
+        """Fetch an issue's workflow state and labels in a single request.
+
+        Labels are the first page Linear returns (up to 50).
+
+        Args:
+            issue_id: The Linear issue ID or identifier (for example ``ENG-123``).
+
+        Returns:
+            The issue's id, identifier, ``state`` and ``labels.nodes``, or None
+            if it does not exist.
+        """
+        try:
+            data = await self._client.execute_async(
+                GET_ISSUE_STATE_LABELS,
+                dump_variables(GetIssueStateLabelsVariables(id=issue_id)),
+            )
+        except LinearGraphQLError as exc:
+            # Same not-found translation as ``get_issue``.
+            if any(looks_like_not_found(e) for e in exc.errors):
+                return None
+            raise
+        if not data.get("issue"):
+            return None
+        return GetIssueStateLabelsResult.model_validate(data).issue
 
     async def get_comment(self, comment_id: str) -> CommentWithIssueFields | None:
         """Fetch a comment by id with its parent issue; ``None`` if not found."""

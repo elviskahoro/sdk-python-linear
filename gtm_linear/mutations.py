@@ -111,6 +111,12 @@ from ._generated.UpdateIssueLabel import (
     UpdateIssueLabelResult,
     UpdateIssueLabelVariables,
 )
+from ._generated.UpdateIssueStateLabels import (
+    DOCUMENT as UPDATE_ISSUE_STATE_LABELS,
+    IssueUpdateInput as StateLabelsUpdateInput,
+    UpdateIssueStateLabelsResult,
+    UpdateIssueStateLabelsVariables,
+)
 from .models import dump_variables
 
 if TYPE_CHECKING:
@@ -120,6 +126,7 @@ if TYPE_CHECKING:
         IssueFields,
         IssueLabelRefFields,
         IssueRelationFields,
+        IssueStateLabelsFields,
         ProjectFields,
     )
     from .client import LinearClient
@@ -185,6 +192,51 @@ class LinearMutations:
             dump_variables(UpdateIssueVariables(id=issue_id, input=update)),
         )
         issue = UpdateIssueResult.model_validate(data).issue_update.issue
+        if issue is None:
+            error_msg = (
+                f"Failed to update issue {issue_id}: API did not return an issue object"
+            )
+            raise ValueError(error_msg)
+        return issue
+
+    async def update_issue_state_and_labels(
+        self,
+        issue_id: str,
+        *,
+        state_id: str | None = None,
+        label_ids: list[str] | None = None,
+    ) -> IssueStateLabelsFields:
+        """Set an issue's workflow state and/or labels and read both back.
+
+        Only the arguments you pass are sent. ``label_ids`` replaces the
+        issue's whole label set (an empty list clears it).
+
+        Args:
+            issue_id: The ID of the issue to update.
+            state_id: The workflow state ID to move the issue to.
+            label_ids: The full set of label IDs the issue should have.
+
+        Returns:
+            The issue's resulting state and labels.
+
+        Raises:
+            ValueError: If the API reports success but returns no issue.
+        """
+        fields: dict[str, object] = {}
+        if state_id is not None:
+            fields["stateId"] = state_id
+        if label_ids is not None:
+            fields["labelIds"] = label_ids
+        data = await self._client.execute_async(
+            UPDATE_ISSUE_STATE_LABELS,
+            dump_variables(
+                UpdateIssueStateLabelsVariables(
+                    id=issue_id,
+                    input=StateLabelsUpdateInput.model_validate(fields),
+                ),
+            ),
+        )
+        issue = UpdateIssueStateLabelsResult.model_validate(data).issue_update.issue
         if issue is None:
             error_msg = (
                 f"Failed to update issue {issue_id}: API did not return an issue object"
