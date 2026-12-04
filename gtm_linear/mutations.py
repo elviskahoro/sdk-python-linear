@@ -68,15 +68,15 @@ from ._generated.DeleteIssue import (
     DeleteIssueResult,
     DeleteIssueVariables,
 )
-from ._generated.DeleteProject import (
-    DOCUMENT as DELETE_PROJECT,
-    DeleteProjectResult,
-    DeleteProjectVariables,
-)
 from ._generated.DeleteIssueLabel import (
     DOCUMENT as DELETE_ISSUE_LABEL,
     DeleteIssueLabelResult,
     DeleteIssueLabelVariables,
+)
+from ._generated.DeleteProject import (
+    DOCUMENT as DELETE_PROJECT,
+    DeleteProjectResult,
+    DeleteProjectVariables,
 )
 from ._generated.UpdateIssue import (
     DOCUMENT as UPDATE_ISSUE,
