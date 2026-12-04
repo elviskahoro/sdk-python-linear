@@ -33,7 +33,10 @@ from ._generated.FindIssuesByAttachmentUrl import (
     FindIssuesByAttachmentUrlResultIssues,
     FindIssuesByAttachmentUrlVariables,
 )
-from ._generated.GetComment import DOCUMENT as GET_COMMENT, GetCommentResult
+from ._generated.GetComment import (
+    DOCUMENT as GET_COMMENT,
+    GetCommentResult,
+)
 from ._generated.GetIssue import (
     DOCUMENT as GET_ISSUE,
     GetIssueResult,

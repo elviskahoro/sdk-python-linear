@@ -83,7 +83,8 @@ async def test_comment_children_paginate() -> None:
             ids = [
                 c.id
                 async for c in LinearQueries(client).iter_comment_children(
-                    "c0", page_size=2,
+                    "c0",
+                    page_size=2,
                 )
             ]
 
