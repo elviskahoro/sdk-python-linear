@@ -218,6 +218,24 @@ async def test_delete_issue_returns_success_bool() -> None:
             assert await LinearMutations(client).delete_issue("iss-1") is True
 
 
+async def test_delete_issue_permanently_delete_sent_only_when_set() -> None:
+    with respx.mock:
+        route = respx.post(API_URL).mock(
+            return_value=httpx.Response(
+                200,
+                json={"data": {"issueDelete": {"success": True}}},
+            ),
+        )
+        async with LinearClient(api_key="key") as client:
+            mutations = LinearMutations(client)
+            await mutations.delete_issue("iss-1")
+            await mutations.delete_issue("iss-1", permanently_delete=True)
+
+    omitted, sent = (json.loads(c.request.read())["variables"] for c in route.calls)
+    assert omitted == {"id": "iss-1"}
+    assert sent == {"id": "iss-1", "permanentlyDelete": True}
+
+
 async def test_create_comment() -> None:
     with respx.mock:
         route = respx.post(API_URL).mock(
@@ -651,6 +669,84 @@ async def test_delete_issue_label_returns_success_bool() -> None:
         )
         async with LinearClient(api_key="key") as client:
             assert await LinearMutations(client).delete_issue_label("l1") is True
+
+
+async def test_update_comment_sends_body_and_returns_comment() -> None:
+    with respx.mock:
+        route = respx.post(API_URL).mock(
+            return_value=httpx.Response(
+                200,
+                json={
+                    "data": {
+                        "commentUpdate": {
+                            "success": True,
+                            "comment": {
+                                "id": "c-1",
+                                "body": "edited",
+                                "url": "https://linear.app/x/comment/c-1",
+                                "createdAt": "2026-01-01T00:00:00.000Z",
+                            },
+                        },
+                    },
+                },
+            ),
+        )
+        async with LinearClient(api_key="key") as client:
+            comment = await LinearMutations(client).update_comment("c-1", "edited")
+
+    assert comment.body == "edited"
+    body = json.loads(route.calls.last.request.read())
+    assert body["variables"] == {"id": "c-1", "input": {"body": "edited"}}
+    assert "commentUpdate" in body["query"]
+
+
+async def test_delete_comment_returns_success_bool() -> None:
+    with respx.mock:
+        route = respx.post(API_URL).mock(
+            return_value=httpx.Response(
+                200,
+                json={"data": {"commentDelete": {"success": True}}},
+            ),
+        )
+        async with LinearClient(api_key="key") as client:
+            assert await LinearMutations(client).delete_comment("c-1") is True
+
+    body = json.loads(route.calls.last.request.read())
+    assert body["variables"] == {"id": "c-1"}
+
+
+@pytest.mark.parametrize(
+    ("method", "args", "root", "payload"),
+    [
+        (
+            "update_comment",
+            ("c-1", "x"),
+            "commentUpdate",
+            {"success": True, "comment": None},
+        ),
+        (
+            "update_comment",
+            ("c-1", "x"),
+            "commentUpdate",
+            {"success": True, "comment": {"id": "c-1"}},
+        ),
+        ("delete_comment", ("c-1",), "commentDelete", {}),
+    ],
+    ids=["update-null", "update-malformed", "delete-missing-success"],
+)
+async def test_comment_edit_mutations_reject_malformed_response(
+    method: str,
+    args: tuple[str, ...],
+    root: str,
+    payload: object,
+) -> None:
+    with respx.mock:
+        respx.post(API_URL).mock(
+            return_value=httpx.Response(200, json={"data": {root: payload}}),
+        )
+        async with LinearClient(api_key="key") as client:
+            with pytest.raises(ValidationError):
+                await getattr(LinearMutations(client), method)(*args)
 
 
 async def test_create_project_sends_input_and_returns_project() -> None:

@@ -142,6 +142,16 @@ async def test_async_facade_delegates_every_query_and_mutation(
     )
     monkeypatch.setattr(
         LinearMutations,
+        "update_comment",
+        mutation("update_comment", "comment"),
+    )
+    monkeypatch.setattr(
+        LinearMutations,
+        "delete_comment",
+        mutation("delete_comment", True),
+    )
+    monkeypatch.setattr(
+        LinearMutations,
         "create_issue_label",
         mutation("create_issue_label", "label"),
     )
@@ -190,6 +200,8 @@ async def test_async_facade_delegates_every_query_and_mutation(
         assert await linear.create_project_async(cast("Any", "p")) == "project"
         assert await linear.delete_project_async("p") is True
         assert await linear.create_comment_async("i", "body") == "comment"
+        assert await linear.update_comment_async("c", "body") == "comment"
+        assert await linear.delete_comment_async("c") is True
         assert (
             await linear.create_attachment_async(
                 cast(
@@ -239,6 +251,8 @@ async def test_async_facade_delegates_every_query_and_mutation(
         "create_project",
         "delete_project",
         "create_comment",
+        "update_comment",
+        "delete_comment",
         "create_attachment",
         "create_issue_relation",
     ]
@@ -288,6 +302,8 @@ def test_sync_wrappers_inherit_docstrings_without_wraps_binding() -> None:
         (LinearWorkflow.create_project, LinearMutations.create_project),
         (LinearWorkflow.delete_project, LinearMutations.delete_project),
         (LinearWorkflow.create_comment, LinearMutations.create_comment),
+        (LinearWorkflow.update_comment, LinearMutations.update_comment),
+        (LinearWorkflow.delete_comment, LinearMutations.delete_comment),
         (LinearWorkflow.create_attachment, LinearMutations.create_attachment),
         (LinearWorkflow.create_issue_label, LinearMutations.create_issue_label),
         (LinearWorkflow.update_issue_label, LinearMutations.update_issue_label),
