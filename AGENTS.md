@@ -199,6 +199,10 @@ The RWX `pullfrog-approval` gate (`.rwx/pullfrog.yml`) reviews same-repo PRs to
 main and fails unless the verdict approves. Manual run:
 `rwx run .rwx/pullfrog.yml --init pr=<n>`.
 
+To retrigger the gate, rerun it with the RWX CLI
+(`RWX_ACCESS_TOKEN="$RWX_ACCESS_TOKEN_ELVISKAHORO" rwx run .rwx/pullfrog.yml --init pr=<n> [--init ref=<sha>] --wait`).
+Pullfrog is not triggered by `@pullfrog` PR comments.
+
 If the gate log says `PROVIDER UNAVAILABLE` (`Add credits to continue`), the
 model provider is out of credits and there is no verdict. Top up credits, rerun
 the gate on the PR head (`--init pr=<n> --init ref=<sha>`), then rerun the

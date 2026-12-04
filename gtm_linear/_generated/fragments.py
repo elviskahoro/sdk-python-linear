@@ -332,6 +332,62 @@ class AttachmentLookupIssueFields(LinearModel):
     """Attachments associated with the issue."""
 
 
+class CommentWithIssueFieldsExternalUser(LinearModel):
+    """An external user who interacts with Linear through an integrated external service (such as Slack, Jira, GitHub, GitLab, Salesforce, or Microsoft Teams) but does not have a Linear account. External users can create issues, post comments, and add reactions from their respective platforms. They are identified by service-specific user IDs and may optionally have an email address. External users are scoped to a single workspace."""
+
+    id: str
+    """The unique identifier of the entity."""
+    display_name: str
+    """The external user's display name. Unique within each workspace. Can match the display name of an actual user."""
+    name: str
+    """The external user's full name."""
+    email: Optional[str]
+    """The external user's email address."""
+
+
+class CommentWithIssueFieldsIssue(LinearModel):
+    """An issue is the core work item in Linear. Issues belong to a team, have a workflow status, can be assigned to users, carry a priority level, and can be organized into projects and cycles. Issues support sub-issues (parent-child hierarchy up to 10 levels deep), labels, due dates, estimates, and SLA tracking. They can also be linked to other issues via relations, attached to releases, and tracked through their full history of changes."""
+
+    id: str
+    """The unique identifier of the entity."""
+    identifier: str
+    """Issue's human readable identifier (e.g. ENG-123)."""
+    title: str
+    """The issue's title. This is the primary human-readable summary of the work item."""
+    url: str
+    """Issue URL."""
+
+
+class CommentWithIssueFieldsParent(LinearModel):
+    """A comment associated with an issue, project update, initiative update, document content, post, project, or initiative. Comments support rich text (ProseMirror), emoji reactions, and threaded replies via parentId. Comments can be created by workspace users or by external users through integrations (e.g., Slack, Intercom). Each comment belongs to exactly one parent entity."""
+
+    id: str
+    """The unique identifier of the entity."""
+
+
+class CommentWithIssueFields(LinearModel):
+    """GraphQL type: Comment."""
+
+    id: str
+    """The unique identifier of the entity."""
+    body: str
+    """The comment content in markdown format. This is a derived representation of the canonical bodyData ProseMirror content."""
+    url: str
+    """Comment's URL."""
+    created_at: datetime
+    """The time at which the entity was created."""
+    updated_at: datetime
+    """The last time at which the entity was meaningfully updated. This is the same as the creation time if the entity hasn't been updated after creation."""
+    user: Optional[UserFields]
+    """The user who wrote the comment. Null for comments created by integrations or bots without a user association."""
+    external_user: Optional[CommentWithIssueFieldsExternalUser]
+    """The external user who wrote the comment, when the comment was created through an integration such as Slack or Intercom. Null for comments created by workspace users."""
+    issue: Optional[CommentWithIssueFieldsIssue]
+    """The issue that the comment is associated with. Null if the comment belongs to a different parent entity type."""
+    parent: Optional[CommentWithIssueFieldsParent]
+    """The parent comment under which the current comment is nested. Null for top-level comments that are not replies."""
+
+
 class IssueContextCommentFieldsExternalUser(LinearModel):
     """An external user who interacts with Linear through an integrated external service (such as Slack, Jira, GitHub, GitLab, Salesforce, or Microsoft Teams) but does not have a Linear account. External users can create issues, post comments, and add reactions from their respective platforms. They are identified by service-specific user IDs and may optionally have an email address. External users are scoped to a single workspace."""
 

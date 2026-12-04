@@ -18,6 +18,7 @@ from pydantic import ValidationError
 from gtm_linear import (
     AttachmentCreateInput,
     IssueCreateInput,
+    IssueLabelUpdateInput,
     IssueRelationCreateInput,
     IssueRelationType,
     IssueUpdateInput,
@@ -192,6 +193,19 @@ async def test_update_issue_omits_untouched_fields() -> None:
     assert sent == {"title": "only this"}
 
 
+async def test_delete_attachment_returns_success_bool() -> None:
+    with respx.mock:
+        route = respx.post(API_URL).mock(
+            return_value=httpx.Response(
+                200,
+                json={"data": {"attachmentDelete": {"success": True}}},
+            ),
+        )
+        async with LinearClient(api_key="key") as client:
+            assert await LinearMutations(client).delete_attachment("att-1") is True
+    assert b"att-1" in route.calls.last.request.content
+
+
 async def test_delete_issue_returns_success_bool() -> None:
     with respx.mock:
         respx.post(API_URL).mock(
@@ -202,6 +216,24 @@ async def test_delete_issue_returns_success_bool() -> None:
         )
         async with LinearClient(api_key="key") as client:
             assert await LinearMutations(client).delete_issue("iss-1") is True
+
+
+async def test_delete_issue_permanently_delete_sent_only_when_set() -> None:
+    with respx.mock:
+        route = respx.post(API_URL).mock(
+            return_value=httpx.Response(
+                200,
+                json={"data": {"issueDelete": {"success": True}}},
+            ),
+        )
+        async with LinearClient(api_key="key") as client:
+            mutations = LinearMutations(client)
+            await mutations.delete_issue("iss-1")
+            await mutations.delete_issue("iss-1", permanently_delete=True)
+
+    omitted, sent = (json.loads(c.request.read())["variables"] for c in route.calls)
+    assert omitted == {"id": "iss-1"}
+    assert sent == {"id": "iss-1", "permanentlyDelete": True}
 
 
 async def test_create_comment() -> None:
@@ -600,6 +632,43 @@ async def test_create_issue_label_sends_color() -> None:
         "name": "C",
         "color": "#00ff00",
     }
+
+
+async def test_update_issue_label_sends_only_set_fields() -> None:
+    with respx.mock:
+        route = respx.post(API_URL).mock(
+            return_value=httpx.Response(
+                200,
+                json={
+                    "data": {
+                        "issueLabelUpdate": {
+                            "success": True,
+                            "issueLabel": {"id": "l1", "name": "new"},
+                        },
+                    },
+                },
+            ),
+        )
+        async with LinearClient(api_key="key") as client:
+            label = await LinearMutations(client).update_issue_label(
+                "l1",
+                IssueLabelUpdateInput(name="new"),
+            )
+    assert label.name == "new"
+    variables = json.loads(route.calls.last.request.read())["variables"]
+    assert variables == {"id": "l1", "input": {"name": "new"}}
+
+
+async def test_delete_issue_label_returns_success_bool() -> None:
+    with respx.mock:
+        respx.post(API_URL).mock(
+            return_value=httpx.Response(
+                200,
+                json={"data": {"issueLabelDelete": {"success": True}}},
+            ),
+        )
+        async with LinearClient(api_key="key") as client:
+            assert await LinearMutations(client).delete_issue_label("l1") is True
 
 
 async def test_upload_file_requests_url_then_puts_without_api_key() -> None:

@@ -50,6 +50,30 @@ fragment IssueContextCommentFields on Comment {
   }
 }
 
+fragment CommentWithIssueFields on Comment {
+  id
+  body
+  url
+  createdAt
+  updatedAt
+  user { ...UserFields }
+  externalUser {
+    id
+    displayName
+    name
+    email
+  }
+  issue {
+    id
+    identifier
+    title
+    url
+  }
+  parent {
+    id
+  }
+}
+
 fragment IssueContextAttachmentFields on Attachment {
   id
   title
