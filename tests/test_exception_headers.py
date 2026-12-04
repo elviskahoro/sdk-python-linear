@@ -43,7 +43,9 @@ def test_retry_info_from_reset_header_and_code() -> None:
     reset = str(int((time.time() + 30) * 1000))
     err = GraphQLError(message="m", extensions={"code": "RATELIMITED"})
     exc = LinearGraphQLError(
-        "x", errors=[err], headers={"x-ratelimit-requests-reset": reset}
+        "x",
+        errors=[err],
+        headers={"x-ratelimit-requests-reset": reset},
     )
     assert exc.is_rate_limited
     assert exc.retry_after is not None
