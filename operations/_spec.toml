@@ -239,6 +239,19 @@ fragment = "CommentFields"
 variables = { input = "CommentCreateInput!" }
 arguments = { input = "$input" }
 
+[operations.UpdateComment]
+kind = "mutation"
+root = "commentUpdate"
+fragment = "CommentFields"
+variables = { id = "String!", input = "CommentUpdateInput!" }
+arguments = { id = "$id", input = "$input" }
+
+[operations.DeleteComment]
+kind = "mutation"
+root = "commentDelete"
+variables = { id = "String!" }
+arguments = { id = "$id" }
+
 [operations.CreateIssueLabel]
 kind = "mutation"
 root = "issueLabelCreate"
