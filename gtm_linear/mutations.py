@@ -16,6 +16,8 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+import httpx2 as httpx
+
 from ._generated.CliResolveLabel import (
     DOCUMENT as RESOLVE_LABEL,
     CliResolveLabelResult,
@@ -56,6 +58,11 @@ from ._generated.DeleteIssue import (
     DOCUMENT as DELETE_ISSUE,
     DeleteIssueResult,
     DeleteIssueVariables,
+)
+from ._generated.FileUpload import (
+    DOCUMENT as FILE_UPLOAD,
+    FileUploadResult,
+    FileUploadVariables,
 )
 from ._generated.UpdateIssue import (
     DOCUMENT as UPDATE_ISSUE,
@@ -273,6 +280,59 @@ class LinearMutations:
             dump_variables(CreateAttachmentVariables(input=input_)),
         )
         return CreateAttachmentResult.model_validate(data).attachment_create.attachment
+
+    async def upload_file(
+        self,
+        content: bytes,
+        filename: str,
+        content_type: str,
+        *,
+        make_public: bool | None = None,
+    ) -> str:
+        """Upload a file to Linear storage and return its permanent asset URL.
+
+        Requests a pre-signed upload URL via ``fileUpload``, then PUTs the bytes
+        there with the headers Linear requires. The PUT goes to cloud storage, so
+        it uses a separate HTTP client that never carries the Linear API key.
+
+        Args:
+            content: The raw file bytes.
+            filename: Filename Linear should record.
+            content_type: MIME type of the file.
+            make_public: Whether the asset should be publicly accessible.
+
+        Returns:
+            The asset URL, usable in markdown or as an attachment URL.
+
+        Raises:
+            ValueError: If Linear did not return upload details.
+            httpx.HTTPStatusError: If the storage PUT fails.
+        """
+        variables = FileUploadVariables(
+            content_type=content_type,
+            filename=filename,
+            size=len(content),
+        )
+        if make_public is not None:
+            variables.make_public = make_public
+        data = await self._client.execute_async(
+            FILE_UPLOAD,
+            dump_variables(variables),
+        )
+        upload = FileUploadResult.model_validate(data).file_upload.upload_file
+        if upload is None:
+            error_msg = f"Failed to upload {filename}: API returned no upload details"
+            raise ValueError(error_msg)
+        headers = {h.key: h.value for h in upload.headers}
+        headers.setdefault("Content-Type", content_type)
+        async with httpx.AsyncClient(timeout=self._client.timeout) as storage:
+            response = await storage.put(
+                upload.upload_url,
+                content=content,
+                headers=headers,
+            )
+            response.raise_for_status()
+        return upload.asset_url
 
     async def create_issue_relation(
         self,

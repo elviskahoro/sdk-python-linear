@@ -68,6 +68,12 @@ fields = [
   "metadata",
 ]
 
+[fragments.UploadFileFields]
+on = "UploadFile"
+fields = ["assetUrl", "contentType", "filename", "size", "uploadUrl"]
+[fragments.UploadFileFields.expand]
+headers = ["key", "value"]
+
 [fragments.AttachmentLookupIssueFields]
 on = "Issue"
 fields = ["id", "identifier", "title", "url", "createdAt"]
@@ -237,6 +243,13 @@ root = "attachmentCreate"
 fragment = "AttachmentFields"
 variables = { input = "AttachmentCreateInput!" }
 arguments = { input = "$input" }
+
+[operations.FileUpload]
+kind = "mutation"
+root = "fileUpload"
+fragment = "UploadFileFields"
+variables = { contentType = "String!", filename = "String!", size = "Int!", makePublic = "Boolean" }
+arguments = { contentType = "$contentType", filename = "$filename", size = "$size", makePublic = "$makePublic" }
 
 [operations.CreateIssueRelation]
 kind = "mutation"

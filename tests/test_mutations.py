@@ -600,3 +600,57 @@ async def test_create_issue_label_sends_color() -> None:
         "name": "C",
         "color": "#00ff00",
     }
+
+
+async def test_upload_file_requests_url_then_puts_without_api_key() -> None:
+    upload_url = "https://storage.example.com/signed"
+    with respx.mock:
+        gql = respx.post(API_URL).mock(
+            return_value=httpx.Response(
+                200,
+                json={
+                    "data": {
+                        "fileUpload": {
+                            "success": True,
+                            "uploadFile": {
+                                "assetUrl": "https://uploads.linear.app/a/b.png",
+                                "contentType": "image/png",
+                                "filename": "b.png",
+                                "size": 3,
+                                "uploadUrl": upload_url,
+                                "headers": [{"key": "x-amz-acl", "value": "private"}],
+                            },
+                        },
+                    },
+                },
+            ),
+        )
+        put = respx.put(upload_url).mock(return_value=httpx.Response(200))
+        async with LinearClient(api_key="key") as client:
+            url = await LinearMutations(client).upload_file(
+                b"abc",
+                "b.png",
+                "image/png",
+            )
+
+    assert url == "https://uploads.linear.app/a/b.png"
+    sent = json.loads(gql.calls.last.request.read())["variables"]
+    assert sent == {"contentType": "image/png", "filename": "b.png", "size": 3}
+    request = put.calls.last.request
+    assert request.read() == b"abc"
+    assert request.headers["x-amz-acl"] == "private"
+    assert request.headers["content-type"] == "image/png"
+    assert "authorization" not in request.headers
+
+
+async def test_upload_file_raises_when_no_upload_details() -> None:
+    with respx.mock:
+        respx.post(API_URL).mock(
+            return_value=httpx.Response(
+                200,
+                json={"data": {"fileUpload": {"success": False, "uploadFile": None}}},
+            ),
+        )
+        async with LinearClient(api_key="key") as client:
+            with pytest.raises(ValueError, match="no upload details"):
+                await LinearMutations(client).upload_file(b"x", "x.txt", "text/plain")

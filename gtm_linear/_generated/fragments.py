@@ -255,6 +255,30 @@ class IssueRelationFields(LinearModel):
     """The target issue that the source issue is related to. The relation type describes how the source issue relates to this issue."""
 
 
+class UploadFileFieldsHeaders(LinearModel):
+    key: str
+    """Upload file header key."""
+    value: str
+    """Upload file header value."""
+
+
+class UploadFileFields(LinearModel):
+    """GraphQL type: UploadFile."""
+
+    asset_url: str
+    """The permanent asset URL where the file will be accessible after upload."""
+    content_type: str
+    """The content type."""
+    filename: str
+    """The filename."""
+    size: int
+    """The size of the uploaded file."""
+    upload_url: str
+    """The pre-signed URL to which the file should be uploaded via a PUT request."""
+    headers: list[UploadFileFieldsHeaders]
+    """HTTP headers that must be included in the PUT request to the upload URL."""
+
+
 class IssueContextAttachmentFields(LinearModel):
     """GraphQL type: Attachment."""
 
