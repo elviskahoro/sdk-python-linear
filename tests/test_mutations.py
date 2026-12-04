@@ -192,6 +192,19 @@ async def test_update_issue_omits_untouched_fields() -> None:
     assert sent == {"title": "only this"}
 
 
+async def test_delete_attachment_returns_success_bool() -> None:
+    with respx.mock:
+        route = respx.post(API_URL).mock(
+            return_value=httpx.Response(
+                200,
+                json={"data": {"attachmentDelete": {"success": True}}},
+            ),
+        )
+        async with LinearClient(api_key="key") as client:
+            assert await LinearMutations(client).delete_attachment("att-1") is True
+    assert b"att-1" in route.calls.last.request.content
+
+
 async def test_delete_issue_returns_success_bool() -> None:
     with respx.mock:
         respx.post(API_URL).mock(
