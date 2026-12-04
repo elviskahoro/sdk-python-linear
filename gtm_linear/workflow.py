@@ -743,12 +743,27 @@ class LinearWorkflow:
     def delete_attachment(self, attachment_id: str) -> bool:
         return self._run(self.delete_attachment_async(attachment_id))
 
-    async def delete_issue_async(self, issue_id: str) -> bool:
-        return await self._mutations.delete_issue(issue_id)
+    async def delete_issue_async(
+        self,
+        issue_id: str,
+        *,
+        permanently_delete: bool | None = None,
+    ) -> bool:
+        return await self._mutations.delete_issue(
+            issue_id,
+            permanently_delete=permanently_delete,
+        )
 
     @_sync_doc(LinearMutations.delete_issue)
-    def delete_issue(self, issue_id: str) -> bool:
-        return self._run(self.delete_issue_async(issue_id))
+    def delete_issue(
+        self,
+        issue_id: str,
+        *,
+        permanently_delete: bool | None = None,
+    ) -> bool:
+        return self._run(
+            self.delete_issue_async(issue_id, permanently_delete=permanently_delete),
+        )
 
     async def archive_issue_async(self, issue_id: str) -> bool:
         return await self._mutations.archive_issue(issue_id)
@@ -770,6 +785,20 @@ class LinearWorkflow:
     @_sync_doc(LinearMutations.create_comment)
     def create_comment(self, issue_id: str, body: str) -> CommentFields:
         return self._run(self.create_comment_async(issue_id, body))
+
+    async def update_comment_async(self, comment_id: str, body: str) -> CommentFields:
+        return await self._mutations.update_comment(comment_id, body)
+
+    @_sync_doc(LinearMutations.update_comment)
+    def update_comment(self, comment_id: str, body: str) -> CommentFields:
+        return self._run(self.update_comment_async(comment_id, body))
+
+    async def delete_comment_async(self, comment_id: str) -> bool:
+        return await self._mutations.delete_comment(comment_id)
+
+    @_sync_doc(LinearMutations.delete_comment)
+    def delete_comment(self, comment_id: str) -> bool:
+        return self._run(self.delete_comment_async(comment_id))
 
     async def find_or_create_issue_label_async(
         self,
