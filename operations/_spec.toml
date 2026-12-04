@@ -217,6 +217,12 @@ root = "issueDelete"
 variables = { id = "String!" }
 arguments = { id = "$id" }
 
+[operations.DeleteAttachment]
+kind = "mutation"
+root = "attachmentDelete"
+variables = { id = "String!" }
+arguments = { id = "$id" }
+
 [operations.CreateComment]
 kind = "mutation"
 root = "commentCreate"

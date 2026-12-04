@@ -52,6 +52,11 @@ from ._generated.CreateIssueRelation import (
     IssueRelationCreateInput,
     IssueRelationType,
 )
+from ._generated.DeleteAttachment import (
+    DOCUMENT as DELETE_ATTACHMENT,
+    DeleteAttachmentResult,
+    DeleteAttachmentVariables,
+)
 from ._generated.DeleteIssue import (
     DOCUMENT as DELETE_ISSUE,
     DeleteIssueResult,
@@ -142,6 +147,21 @@ class LinearMutations:
             )
             raise ValueError(error_msg)
         return issue
+
+    async def delete_attachment(self, attachment_id: str) -> bool:
+        """Delete an issue attachment.
+
+        Args:
+            attachment_id: The ID of the attachment to delete.
+
+        Returns:
+            True if Linear reported success.
+        """
+        data = await self._client.execute_async(
+            DELETE_ATTACHMENT,
+            dump_variables(DeleteAttachmentVariables(id=attachment_id)),
+        )
+        return DeleteAttachmentResult.model_validate(data).attachment_delete.success
 
     async def delete_issue(self, issue_id: str) -> bool:
         """Archive an issue.

@@ -733,6 +733,13 @@ class LinearWorkflow:
     def update_issue(self, issue_id: str, update: IssueUpdateInput) -> IssueFields:
         return self._run(self.update_issue_async(issue_id, update))
 
+    async def delete_attachment_async(self, attachment_id: str) -> bool:
+        return await self._mutations.delete_attachment(attachment_id)
+
+    @_sync_doc(LinearMutations.delete_attachment)
+    def delete_attachment(self, attachment_id: str) -> bool:
+        return self._run(self.delete_attachment_async(attachment_id))
+
     async def delete_issue_async(self, issue_id: str) -> bool:
         return await self._mutations.delete_issue(issue_id)
 
