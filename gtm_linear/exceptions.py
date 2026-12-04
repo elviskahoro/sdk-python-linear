@@ -7,6 +7,7 @@ under ``extensions.code``. That structure is modelled here so callers can branch
 
 from __future__ import annotations
 
+import time
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field, computed_field
@@ -72,6 +73,10 @@ def looks_like_not_found(error: GraphQLError, entity: str = "issue") -> bool:
     )
 
 
+_HTTP_TOO_MANY_REQUESTS = 429
+_EPOCH_MS_THRESHOLD = 1e11
+
+
 class LinearError(Exception):
     """Base class for every error this SDK raises."""
 
@@ -106,6 +111,41 @@ class LinearAPIError(LinearError):
     def codes(self) -> list[str]:
         """Every non-null ``extensions.code`` present, for convenient branching."""
         return [e.code for e in self.errors if e.code is not None]
+
+    @property
+    def is_rate_limited(self) -> bool:
+        """True for an HTTP 429 or a GraphQL ``RATELIMITED`` error code."""
+        return getattr(self, "status_code", 0) == _HTTP_TOO_MANY_REQUESTS or (
+            "RATELIMITED" in self.codes
+        )
+
+    @property
+    def retry_after(self) -> float | None:
+        """Seconds to wait before retrying, or ``None`` if the headers say nothing.
+
+        Uses ``Retry-After`` (seconds) when present, else the latest of Linear's
+        ``x-ratelimit-*-reset`` headers (epoch time, ms or s) minus now. Never
+        negative.
+        """
+        raw = self.headers.get("retry-after")
+        try:
+            if raw is not None:
+                return max(0.0, float(raw))
+        except ValueError:
+            pass
+        resets: list[float] = []
+        for name, value in self.headers.items():
+            if name.startswith("x-ratelimit-") and name.endswith("-reset"):
+                try:
+                    resets.append(float(value))
+                except ValueError:
+                    continue
+        if not resets:
+            return None
+        reset = max(resets)
+        if reset > _EPOCH_MS_THRESHOLD:
+            reset /= 1000
+        return max(0.0, reset - time.time())
 
 
 class LinearGraphQLError(LinearAPIError):

@@ -33,6 +33,10 @@ from ._generated.FindIssuesByAttachmentUrl import (
     FindIssuesByAttachmentUrlResultIssues,
     FindIssuesByAttachmentUrlVariables,
 )
+from ._generated.GetComment import (
+    DOCUMENT as GET_COMMENT,
+    GetCommentResult,
+)
 from ._generated.GetIssue import (
     DOCUMENT as GET_ISSUE,
     GetIssueResult,
@@ -61,6 +65,12 @@ from ._generated.GetUser import (
 from ._generated.GetViewer import (
     DOCUMENT as GET_VIEWER,
     GetViewerResult,
+)
+from ._generated.ListCommentChildren import (
+    DOCUMENT as LIST_COMMENT_CHILDREN,
+    ListCommentChildrenResult,
+    ListCommentChildrenResultCommentChildren,
+    ListCommentChildrenVariables,
 )
 from ._generated.ListIssueAttachments import (
     DOCUMENT as LIST_ISSUE_ATTACHMENTS,
@@ -115,6 +125,7 @@ from ._generated.SearchIssues import (
 )
 from ._generated.fragments import (
     AttachmentLookupIssueFields,
+    CommentWithIssueFields,
     IssueContextAttachmentFields,
     IssueContextCommentFields,
     IssueContextRelationFields,
@@ -231,6 +242,78 @@ class LinearQueries:
             return None
         return GetIssueStateLabelsResult.model_validate(data).issue
 
+    async def get_comment(self, comment_id: str) -> CommentWithIssueFields | None:
+        """Fetch a comment by id with its parent issue; ``None`` if not found."""
+        try:
+            data = await self._client.execute_async(
+                GET_COMMENT,
+                {"id": comment_id},
+            )
+        except LinearGraphQLError as exc:
+            if any(looks_like_not_found(e) for e in exc.errors):
+                return None
+            raise
+        if not data.get("comment"):
+            return None
+        return GetCommentResult.model_validate(data).comment
+
+    async def list_comment_children_page(
+        self,
+        comment_id: str,
+        first: int = 50,
+        after: str | None = None,
+        *,
+        include_archived: bool = False,
+    ) -> ListCommentChildrenResultCommentChildren:
+        """Fetch one cursor page of a comment's replies.
+
+        A missing comment produces a valid empty page.
+        """
+        try:
+            data = await self._client.execute_async(
+                LIST_COMMENT_CHILDREN,
+                dump_variables(
+                    ListCommentChildrenVariables(
+                        id=comment_id,
+                        first=first,
+                        after=after,
+                        include_archived=include_archived,
+                    ),
+                ),
+            )
+        except LinearGraphQLError as exc:
+            if any(looks_like_not_found(e) for e in exc.errors):
+                return ListCommentChildrenResultCommentChildren.model_validate(
+                    _empty_page_payload(),
+                )
+            raise
+        if data.get("comment") is None and "comment" in data:
+            return ListCommentChildrenResultCommentChildren.model_validate(
+                _empty_page_payload(),
+            )
+        return ListCommentChildrenResult.model_validate(data).comment.children
+
+    def iter_comment_children(
+        self,
+        comment_id: str,
+        *,
+        page_size: int = 50,
+        limit: int | None = None,
+        include_archived: bool = False,
+    ) -> AsyncIterator[IssueContextCommentFields]:
+        """Iterate every reply to a comment, following cursors automatically."""
+        validate_pagination_options(page_size, limit)
+
+        async def fetch(cursor: str | None) -> ListCommentChildrenResultCommentChildren:
+            return await self.list_comment_children_page(
+                comment_id,
+                first=page_size,
+                after=cursor,
+                include_archived=include_archived,
+            )
+
+        return paginate(fetch, limit=limit)
+
     async def list_issue_comments_page(
         self,
         issue_id: str,
@@ -238,6 +321,7 @@ class LinearQueries:
         after: str | None = None,
         *,
         include_archived: bool = False,
+        filter: dict[str, Any] | None = None,  # noqa: A002
     ) -> ListIssueCommentsResultIssueComments:
         """Fetch one cursor page of issue comments, including author context.
 
@@ -246,6 +330,8 @@ class LinearQueries:
             first: Maximum comments to return.
             after: Cursor from a previous page's ``page_info.end_cursor``.
             include_archived: Whether to include archived comments.
+            filter: A Linear ``CommentFilter`` as a plain ``dict[str, Any]``, e.g.
+                ``{"body": {"contains": "deploy"}}``, applied server-side.
 
         Returns:
             The page with typed comment nodes and cursor metadata. A missing issue
@@ -260,6 +346,7 @@ class LinearQueries:
                         first=first,
                         after=after,
                         include_archived=include_archived,
+                        filter=filter,
                     ),
                 ),
             )
@@ -289,8 +376,12 @@ class LinearQueries:
         page_size: int = 50,
         limit: int | None = None,
         include_archived: bool = False,
+        filter: dict[str, Any] | None = None,  # noqa: A002
     ) -> AsyncIterator[IssueContextCommentFields]:
-        """Iterate every comment on an issue, following cursors automatically."""
+        """Iterate every comment on an issue, following cursors automatically.
+
+        ``filter`` is a ``CommentFilter`` dict applied server-side.
+        """
         validate_pagination_options(page_size, limit)
 
         async def fetch(cursor: str | None) -> ListIssueCommentsResultIssueComments:
@@ -299,6 +390,7 @@ class LinearQueries:
                 first=page_size,
                 after=cursor,
                 include_archived=include_archived,
+                filter=filter,
             )
 
         return paginate(fetch, limit=limit)
