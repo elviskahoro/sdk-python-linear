@@ -510,6 +510,32 @@ async def test_list_issues_page_accepts_documented_mapping_filter() -> None:
     assert body["variables"]["filter"] == documented_filter
 
 
+async def test_list_issues_page_passes_title_label_attachment_filters() -> None:
+    flt = {
+        "title": {"containsIgnoreCase": "invoice"},
+        "creator": {"email": {"eq": "a@example.com"}},
+        "labels": {"some": {"name": {"in": ["inbox", "mail"]}}},
+        "attachments": {"some": {"url": {"eq": "https://x.test/1"}}},
+    }
+    with respx.mock:
+        route = respx.post(API_URL).mock(
+            return_value=httpx.Response(
+                200,
+                json={
+                    "data": {
+                        "issues": {"nodes": [], "pageInfo": page_info_payload()},
+                    },
+                },
+            ),
+        )
+        async with LinearClient(api_key="key") as client:
+            await LinearQueries(client).list_issues_page(flt, include_archived=True)
+
+    body = json.loads(route.calls.last.request.content)
+    assert body["variables"]["filter"] == flt
+    assert body["variables"]["includeArchived"] is True
+
+
 async def test_list_issues_page_omits_unset_order_by() -> None:
     with respx.mock:
         route = respx.post(API_URL).mock(
