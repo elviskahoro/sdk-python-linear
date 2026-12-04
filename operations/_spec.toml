@@ -223,8 +223,8 @@ arguments = { id = "$id", input = "$input" }
 [operations.DeleteIssue]
 kind = "mutation"
 root = "issueDelete"
-variables = { id = "String!" }
-arguments = { id = "$id" }
+variables = { id = "String!", permanentlyDelete = "Boolean" }
+arguments = { id = "$id", permanentlyDelete = "$permanentlyDelete" }
 
 [operations.DeleteAttachment]
 kind = "mutation"
