@@ -295,7 +295,6 @@ class LinearQueries:
                         first=first,
                         after=after,
                         include_archived=include_archived,
-                        filter=filter,
                     ),
                 ),
             )
@@ -359,7 +358,6 @@ class LinearQueries:
                         first=first,
                         after=after,
                         include_archived=include_archived,
-                        filter=filter,
                     ),
                 ),
             )
@@ -421,7 +419,6 @@ class LinearQueries:
                         first=first,
                         after=after,
                         include_archived=include_archived,
-                        filter=filter,
                     ),
                 ),
             )
