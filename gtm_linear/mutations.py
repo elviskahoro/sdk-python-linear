@@ -18,6 +18,11 @@ from typing import TYPE_CHECKING
 
 import httpx2 as httpx
 
+from ._generated.AddIssueLabel import (
+    DOCUMENT as ADD_ISSUE_LABEL,
+    AddIssueLabelResult,
+    AddIssueLabelVariables,
+)
 from ._generated.CliResolveLabel import (
     DOCUMENT as RESOLVE_LABEL,
     CliResolveLabelResult,
@@ -78,6 +83,11 @@ from ._generated.FileUpload import (
     DOCUMENT as FILE_UPLOAD,
     FileUploadResult,
     FileUploadVariables,
+)
+from ._generated.RemoveIssueLabel import (
+    DOCUMENT as REMOVE_ISSUE_LABEL,
+    RemoveIssueLabelResult,
+    RemoveIssueLabelVariables,
 )
 from ._generated.UpdateComment import (
     DOCUMENT as UPDATE_COMMENT,
@@ -173,6 +183,58 @@ class LinearMutations:
         if issue is None:
             error_msg = (
                 f"Failed to update issue {issue_id}: API did not return an issue object"
+            )
+            raise ValueError(error_msg)
+        return issue
+
+    async def add_issue_label(self, issue_id: str, label_id: str) -> IssueFields:
+        """Add one label to an issue without touching its other labels.
+
+        Args:
+            issue_id: The ID of the issue.
+            label_id: The ID of the label to add.
+
+        Returns:
+            The updated issue.
+
+        Raises:
+            ValueError: If the API reports success but returns no issue.
+        """
+        data = await self._client.execute_async(
+            ADD_ISSUE_LABEL,
+            dump_variables(AddIssueLabelVariables(id=issue_id, label_id=label_id)),
+        )
+        issue = AddIssueLabelResult.model_validate(data).issue_add_label.issue
+        if issue is None:
+            error_msg = (
+                f"Failed to add label to issue {issue_id}: "
+                "API did not return an issue object"
+            )
+            raise ValueError(error_msg)
+        return issue
+
+    async def remove_issue_label(self, issue_id: str, label_id: str) -> IssueFields:
+        """Remove one label from an issue without touching its other labels.
+
+        Args:
+            issue_id: The ID of the issue.
+            label_id: The ID of the label to remove.
+
+        Returns:
+            The updated issue.
+
+        Raises:
+            ValueError: If the API reports success but returns no issue.
+        """
+        data = await self._client.execute_async(
+            REMOVE_ISSUE_LABEL,
+            dump_variables(RemoveIssueLabelVariables(id=issue_id, label_id=label_id)),
+        )
+        issue = RemoveIssueLabelResult.model_validate(data).issue_remove_label.issue
+        if issue is None:
+            error_msg = (
+                f"Failed to remove label from issue {issue_id}: "
+                "API did not return an issue object"
             )
             raise ValueError(error_msg)
         return issue

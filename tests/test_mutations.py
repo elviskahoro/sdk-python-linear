@@ -634,6 +634,29 @@ async def test_create_issue_label_sends_color() -> None:
     }
 
 
+@pytest.mark.parametrize(
+    ("method", "root"),
+    [("add_issue_label", "issueAddLabel"), ("remove_issue_label", "issueRemoveLabel")],
+)
+async def test_single_label_mutations_send_ids_and_parse_issue(
+    method: str,
+    root: str,
+) -> None:
+    with respx.mock:
+        route = respx.post(API_URL).mock(
+            return_value=httpx.Response(
+                200,
+                json={"data": {root: {"success": True, "issue": issue_payload()}}},
+            ),
+        )
+        async with LinearClient(api_key="key") as client:
+            issue = await getattr(LinearMutations(client), method)("iss-1", "lab-1")
+
+    body = json.loads(route.calls.last.request.read())
+    assert body["variables"] == {"id": "iss-1", "labelId": "lab-1"}
+    assert issue.id == "iss-1"
+
+
 async def test_update_issue_label_sends_only_set_fields() -> None:
     with respx.mock:
         route = respx.post(API_URL).mock(
