@@ -231,6 +231,19 @@ fragment = "IssueLabelRefFields"
 variables = { input = "IssueLabelCreateInput!" }
 arguments = { input = "$input" }
 
+[operations.UpdateIssueLabel]
+kind = "mutation"
+root = "issueLabelUpdate"
+fragment = "IssueLabelRefFields"
+variables = { id = "String!", input = "IssueLabelUpdateInput!" }
+arguments = { id = "$id", input = "$input" }
+
+[operations.DeleteIssueLabel]
+kind = "mutation"
+root = "issueLabelDelete"
+variables = { id = "String!" }
+arguments = { id = "$id" }
+
 [operations.CreateAttachment]
 kind = "mutation"
 root = "attachmentCreate"
