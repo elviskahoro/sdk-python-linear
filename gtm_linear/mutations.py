@@ -16,6 +16,11 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from ._generated.ArchiveIssue import (
+    DOCUMENT as ARCHIVE_ISSUE,
+    ArchiveIssueResult,
+    ArchiveIssueVariables,
+)
 from ._generated.CliResolveLabel import (
     DOCUMENT as RESOLVE_LABEL,
     CliResolveLabelResult,
@@ -52,20 +57,15 @@ from ._generated.CreateIssueRelation import (
     IssueRelationCreateInput,
     IssueRelationType,
 )
-from ._generated.ArchiveIssue import (
-    DOCUMENT as ARCHIVE_ISSUE,
-    ArchiveIssueResult,
-    ArchiveIssueVariables,
+from ._generated.DeleteIssue import (
+    DOCUMENT as DELETE_ISSUE,
+    DeleteIssueResult,
+    DeleteIssueVariables,
 )
 from ._generated.UnarchiveIssue import (
     DOCUMENT as UNARCHIVE_ISSUE,
     UnarchiveIssueResult,
     UnarchiveIssueVariables,
-)
-from ._generated.DeleteIssue import (
-    DOCUMENT as DELETE_ISSUE,
-    DeleteIssueResult,
-    DeleteIssueVariables,
 )
 from ._generated.UpdateIssue import (
     DOCUMENT as UPDATE_ISSUE,
