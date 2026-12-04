@@ -282,7 +282,7 @@ class LinearMutations:
             dump_variables(UpdateIssueLabelVariables(id=label_id, input=input_)),
         )
         return UpdateIssueLabelResult.model_validate(
-            data
+            data,
         ).issue_label_update.issue_label
 
     async def delete_issue_label(self, label_id: str) -> bool:
