@@ -42,6 +42,7 @@ from ._generated.SearchIssues import (
     SearchIssuesResultSearchIssues as IssueSearchConnection,
 )
 from ._generated.UpdateIssue import IssueUpdateInput
+from ._generated.UpdateIssueLabel import IssueLabelUpdateInput
 from ._generated.fragments import (
     AttachmentFields as Attachment,
     AttachmentLookupIssueFields as AttachmentLookupIssue,
@@ -93,6 +94,7 @@ __all__ = [
     "IssueInverseRelationConnection",
     "IssueLabel",
     "IssueLabelCreateInput",
+    "IssueLabelUpdateInput",
     "IssueRelation",
     "IssueRelationConnection",
     "IssueRelationCreateInput",
