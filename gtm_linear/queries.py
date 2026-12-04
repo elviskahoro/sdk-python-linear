@@ -33,15 +33,15 @@ from ._generated.FindIssuesByAttachmentUrl import (
     FindIssuesByAttachmentUrlResultIssues,
     FindIssuesByAttachmentUrlVariables,
 )
-from ._generated.GetIssueStateLabels import (
-    DOCUMENT as GET_ISSUE_STATE_LABELS,
-    GetIssueStateLabelsResult,
-    GetIssueStateLabelsVariables,
-)
 from ._generated.GetIssue import (
     DOCUMENT as GET_ISSUE,
     GetIssueResult,
     GetIssueVariables,
+)
+from ._generated.GetIssueStateLabels import (
+    DOCUMENT as GET_ISSUE_STATE_LABELS,
+    GetIssueStateLabelsResult,
+    GetIssueStateLabelsVariables,
 )
 from ._generated.GetTeam import (
     DOCUMENT as GET_TEAM,
@@ -148,8 +148,8 @@ if TYPE_CHECKING:
 
     from ._generated.fragments import (
         IssueFields,
-        IssueStateLabelsFields,
         IssueLabelRefFields,
+        IssueStateLabelsFields,
         ProjectRefFields,
         TeamFields,
         UserFields,

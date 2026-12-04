@@ -57,28 +57,28 @@ from ._generated.DeleteIssue import (
     DeleteIssueResult,
     DeleteIssueVariables,
 )
-from ._generated.UpdateIssueStateLabels import (
-    DOCUMENT as UPDATE_ISSUE_STATE_LABELS,
-    IssueUpdateInput as StateLabelsUpdateInput,
-    UpdateIssueStateLabelsResult,
-    UpdateIssueStateLabelsVariables,
-)
 from ._generated.UpdateIssue import (
     DOCUMENT as UPDATE_ISSUE,
     IssueUpdateInput,
     UpdateIssueResult,
     UpdateIssueVariables,
 )
+from ._generated.UpdateIssueStateLabels import (
+    DOCUMENT as UPDATE_ISSUE_STATE_LABELS,
+    IssueUpdateInput as StateLabelsUpdateInput,
+    UpdateIssueStateLabelsResult,
+    UpdateIssueStateLabelsVariables,
+)
 from .models import dump_variables
 
 if TYPE_CHECKING:
     from ._generated.fragments import (
-        IssueStateLabelsFields,
         AttachmentFields,
         CommentFields,
         IssueFields,
         IssueLabelRefFields,
         IssueRelationFields,
+        IssueStateLabelsFields,
     )
     from .client import LinearClient
 
