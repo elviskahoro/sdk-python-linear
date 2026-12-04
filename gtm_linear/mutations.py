@@ -52,27 +52,27 @@ from ._generated.CreateIssueRelation import (
     IssueRelationCreateInput,
     IssueRelationType,
 )
-from ._generated.DeleteIssueLabel import (
-    DOCUMENT as DELETE_ISSUE_LABEL,
-    DeleteIssueLabelResult,
-    DeleteIssueLabelVariables,
-)
-from ._generated.UpdateIssueLabel import (
-    DOCUMENT as UPDATE_ISSUE_LABEL,
-    IssueLabelUpdateInput,
-    UpdateIssueLabelResult,
-    UpdateIssueLabelVariables,
-)
 from ._generated.DeleteIssue import (
     DOCUMENT as DELETE_ISSUE,
     DeleteIssueResult,
     DeleteIssueVariables,
+)
+from ._generated.DeleteIssueLabel import (
+    DOCUMENT as DELETE_ISSUE_LABEL,
+    DeleteIssueLabelResult,
+    DeleteIssueLabelVariables,
 )
 from ._generated.UpdateIssue import (
     DOCUMENT as UPDATE_ISSUE,
     IssueUpdateInput,
     UpdateIssueResult,
     UpdateIssueVariables,
+)
+from ._generated.UpdateIssueLabel import (
+    DOCUMENT as UPDATE_ISSUE_LABEL,
+    IssueLabelUpdateInput,
+    UpdateIssueLabelResult,
+    UpdateIssueLabelVariables,
 )
 from .models import dump_variables
 
@@ -281,7 +281,9 @@ class LinearMutations:
             UPDATE_ISSUE_LABEL,
             dump_variables(UpdateIssueLabelVariables(id=label_id, input=input_)),
         )
-        return UpdateIssueLabelResult.model_validate(data).issue_label_update.issue_label
+        return UpdateIssueLabelResult.model_validate(
+            data
+        ).issue_label_update.issue_label
 
     async def delete_issue_label(self, label_id: str) -> bool:
         """Delete a label.
