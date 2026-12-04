@@ -45,6 +45,15 @@ fields = ["id", "body", "url", "createdAt"]
 user = "UserFields"
 externalUser = ["id", "displayName", "name", "email"]
 
+[fragments.CommentWithIssueFields]
+on = "Comment"
+fields = ["id", "body", "url", "createdAt", "updatedAt"]
+[fragments.CommentWithIssueFields.expand]
+user = "UserFields"
+externalUser = ["id", "displayName", "name", "email"]
+issue = ["id", "identifier", "title", "url"]
+parent = ["id"]
+
 [fragments.IssueContextAttachmentFields]
 on = "Attachment"
 fields = ["id", "title", "url", "source", "sourceType", "metadata", "createdAt"]
@@ -260,6 +269,23 @@ arguments = { id = "$id" }
 field = "comments"
 fragment = "IssueContextCommentFields"
 arguments = { first = "$first", after = "$after", includeArchived = "$includeArchived", filter = "$filter" }
+
+[operations.GetComment]
+kind = "query"
+root = "comment"
+fragment = "CommentWithIssueFields"
+variables = { id = "String!" }
+arguments = { id = "$id" }
+
+[operations.ListCommentChildren]
+kind = "query"
+root = "comment"
+variables = { id = "String!", first = "Int!", after = "String", includeArchived = "Boolean!" }
+arguments = { id = "$id" }
+[operations.ListCommentChildren.connection]
+field = "children"
+fragment = "IssueContextCommentFields"
+arguments = { first = "$first", after = "$after", includeArchived = "$includeArchived" }
 
 [operations.ListIssueAttachments]
 kind = "query"
