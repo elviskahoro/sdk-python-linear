@@ -1,0 +1,8 @@
+mutation RemoveIssueLabel($id: String!, $labelId: String!) {
+  issueRemoveLabel(id: $id, labelId: $labelId) {
+    success
+    issue {
+      ...IssueFields
+    }
+  }
+}

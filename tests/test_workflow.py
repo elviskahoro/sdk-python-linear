@@ -124,6 +124,16 @@ async def test_async_facade_delegates_every_query_and_mutation(
         "update_issue",
         mutation("update_issue", "issue"),
     )
+    monkeypatch.setattr(
+        LinearMutations,
+        "add_issue_label",
+        mutation("add_issue_label", "issue"),
+    )
+    monkeypatch.setattr(
+        LinearMutations,
+        "remove_issue_label",
+        mutation("remove_issue_label", "issue"),
+    )
     monkeypatch.setattr(LinearMutations, "delete_issue", mutation("delete_issue", True))
     monkeypatch.setattr(
         LinearMutations,
@@ -134,6 +144,16 @@ async def test_async_facade_delegates_every_query_and_mutation(
         LinearMutations,
         "unarchive_issue",
         mutation("unarchive_issue", True),
+    )
+    monkeypatch.setattr(
+        LinearMutations,
+        "create_project",
+        mutation("create_project", "project"),
+    )
+    monkeypatch.setattr(
+        LinearMutations,
+        "delete_project",
+        mutation("delete_project", True),
     )
     monkeypatch.setattr(
         LinearMutations,
@@ -196,9 +216,13 @@ async def test_async_facade_delegates_every_query_and_mutation(
         assert await linear.get_viewer_async() == "viewer"
         assert await linear.create_issue_async(cast("Any", "create")) == "issue"
         assert await linear.update_issue_async("i", cast("Any", "update")) == "issue"
+        assert await linear.add_issue_label_async("i", "l") == "issue"
+        assert await linear.remove_issue_label_async("i", "l") == "issue"
         assert await linear.delete_issue_async("i") is True
         assert await linear.archive_issue_async("i") is True
         assert await linear.unarchive_issue_async("i") is True
+        assert await linear.create_project_async(cast("Any", "p")) == "project"
+        assert await linear.delete_project_async("p") is True
         assert await linear.create_comment_async("i", "body") == "comment"
         assert await linear.update_comment_async("c", "body") == "comment"
         assert await linear.delete_comment_async("c") is True
@@ -247,9 +271,13 @@ async def test_async_facade_delegates_every_query_and_mutation(
         "get_viewer",
         "create_issue",
         "update_issue",
+        "add_issue_label",
+        "remove_issue_label",
         "delete_issue",
         "archive_issue",
         "unarchive_issue",
+        "create_project",
+        "delete_project",
         "create_comment",
         "update_comment",
         "delete_comment",
@@ -298,9 +326,13 @@ def test_sync_wrappers_inherit_docstrings_without_wraps_binding() -> None:
         (LinearWorkflow.get_viewer, LinearQueries.get_viewer),
         (LinearWorkflow.create_issue, LinearMutations.create_issue),
         (LinearWorkflow.update_issue, LinearMutations.update_issue),
+        (LinearWorkflow.add_issue_label, LinearMutations.add_issue_label),
+        (LinearWorkflow.remove_issue_label, LinearMutations.remove_issue_label),
         (LinearWorkflow.delete_issue, LinearMutations.delete_issue),
         (LinearWorkflow.archive_issue, LinearMutations.archive_issue),
         (LinearWorkflow.unarchive_issue, LinearMutations.unarchive_issue),
+        (LinearWorkflow.create_project, LinearMutations.create_project),
+        (LinearWorkflow.delete_project, LinearMutations.delete_project),
         (LinearWorkflow.create_comment, LinearMutations.create_comment),
         (LinearWorkflow.update_comment, LinearMutations.update_comment),
         (LinearWorkflow.delete_comment, LinearMutations.delete_comment),

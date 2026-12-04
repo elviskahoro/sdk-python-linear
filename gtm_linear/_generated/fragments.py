@@ -18,6 +18,62 @@ class ProjectStatusType(str, Enum):
     started = "started"
 
 
+class UserFields(LinearModel):
+    """GraphQL type: User."""
+
+    id: str
+    """The unique identifier of the entity."""
+    name: str
+    """The user's full name."""
+    email: str
+    """The user's email address."""
+    active: bool
+    """Whether the user account is active or disabled (suspended)."""
+
+
+class IssueFieldsState(LinearModel):
+    """A state in a team's workflow, representing an issue status such as Triage, Backlog, Todo, In Progress, In Review, Done, or Canceled. Each team has its own set of workflow states that define the progression of issues through the team's process. Workflow states have a type that categorizes them (triage, backlog, unstarted, started, completed, canceled), a position that determines their display order, and a color for visual identification. States can be inherited from parent teams to sub-teams."""
+
+    id: str
+    """The unique identifier of the entity."""
+    name: str
+    """The state's human-readable name (e.g., 'In Progress', 'Done', 'Backlog')."""
+    type: str
+    """The type of the state. One of \"triage\", \"backlog\", \"unstarted\", \"started\", \"completed\", \"canceled\", \"duplicate\"."""
+
+
+class IssueFieldsProject(LinearModel):
+    """A project is a collection of issues working toward a shared goal. Projects have start and target dates, milestones, status tracking, and progress metrics. They can span multiple teams and be grouped under initiatives."""
+
+    id: str
+    """The unique identifier of the entity."""
+    name: str
+    """The name of the project."""
+
+
+class IssueFields(LinearModel):
+    """GraphQL type: Issue."""
+
+    id: str
+    """The unique identifier of the entity."""
+    identifier: str
+    """Issue's human readable identifier (e.g. ENG-123)."""
+    title: str
+    """The issue's title. This is the primary human-readable summary of the work item."""
+    description: Optional[str]
+    """The issue's description in markdown format."""
+    url: str
+    """Issue URL."""
+    priority: float
+    """The priority of the issue. 0 = No priority, 1 = Urgent, 2 = High, 3 = Medium, 4 = Low."""
+    state: IssueFieldsState
+    """The workflow state (issue status) that the issue is currently in. Workflow states represent the issue's progress through the team's workflow, such as Triage, Todo, In Progress, Done, or Canceled."""
+    assignee: Optional[UserFields]
+    """The user to whom the issue is assigned. Null if the issue is unassigned."""
+    project: Optional[IssueFieldsProject]
+    """The project that the issue is associated with. Null if the issue is not part of any project."""
+
+
 class ProjectFieldsStatus(LinearModel):
     """A custom project status within a workspace. Statuses are grouped by type (backlog, planned, started, paused, completed, canceled) and define the lifecycle stages a project can move through. Each workspace can customize the names and colors of its project statuses."""
 
@@ -162,62 +218,6 @@ class CommentFields(LinearModel):
     """Comment's URL."""
     created_at: datetime
     """The time at which the entity was created."""
-
-
-class UserFields(LinearModel):
-    """GraphQL type: User."""
-
-    id: str
-    """The unique identifier of the entity."""
-    name: str
-    """The user's full name."""
-    email: str
-    """The user's email address."""
-    active: bool
-    """Whether the user account is active or disabled (suspended)."""
-
-
-class IssueFieldsState(LinearModel):
-    """A state in a team's workflow, representing an issue status such as Triage, Backlog, Todo, In Progress, In Review, Done, or Canceled. Each team has its own set of workflow states that define the progression of issues through the team's process. Workflow states have a type that categorizes them (triage, backlog, unstarted, started, completed, canceled), a position that determines their display order, and a color for visual identification. States can be inherited from parent teams to sub-teams."""
-
-    id: str
-    """The unique identifier of the entity."""
-    name: str
-    """The state's human-readable name (e.g., 'In Progress', 'Done', 'Backlog')."""
-    type: str
-    """The type of the state. One of \"triage\", \"backlog\", \"unstarted\", \"started\", \"completed\", \"canceled\", \"duplicate\"."""
-
-
-class IssueFieldsProject(LinearModel):
-    """A project is a collection of issues working toward a shared goal. Projects have start and target dates, milestones, status tracking, and progress metrics. They can span multiple teams and be grouped under initiatives."""
-
-    id: str
-    """The unique identifier of the entity."""
-    name: str
-    """The name of the project."""
-
-
-class IssueFields(LinearModel):
-    """GraphQL type: Issue."""
-
-    id: str
-    """The unique identifier of the entity."""
-    identifier: str
-    """Issue's human readable identifier (e.g. ENG-123)."""
-    title: str
-    """The issue's title. This is the primary human-readable summary of the work item."""
-    description: Optional[str]
-    """The issue's description in markdown format."""
-    url: str
-    """Issue URL."""
-    priority: float
-    """The priority of the issue. 0 = No priority, 1 = Urgent, 2 = High, 3 = Medium, 4 = Low."""
-    state: IssueFieldsState
-    """The workflow state (issue status) that the issue is currently in. Workflow states represent the issue's progress through the team's workflow, such as Triage, Todo, In Progress, Done, or Canceled."""
-    assignee: Optional[UserFields]
-    """The user to whom the issue is assigned. Null if the issue is unassigned."""
-    project: Optional[IssueFieldsProject]
-    """The project that the issue is associated with. Null if the issue is not part of any project."""
 
 
 class IssueRelationFieldsIssue(LinearModel):

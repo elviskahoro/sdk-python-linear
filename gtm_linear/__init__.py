@@ -18,6 +18,7 @@ from ._generated.CreateIssueRelation import (
     IssueRelationCreateInput,
     IssueRelationType,
 )
+from ._generated.CreateProject import ProjectCreateInput
 from ._generated.ListIssueAttachments import (
     ListIssueAttachmentsResultIssueAttachments as IssueAttachmentConnection,
 )
@@ -111,6 +112,7 @@ __all__ = [
     "LinearWorkflowStateLookupError",
     "PageInfo",
     "PaginationOrderBy",
+    "ProjectCreateInput",
     "ProjectRef",
     "Team",
     "User",

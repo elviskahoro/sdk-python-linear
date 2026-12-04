@@ -16,6 +16,11 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from ._generated.AddIssueLabel import (
+    DOCUMENT as ADD_ISSUE_LABEL,
+    AddIssueLabelResult,
+    AddIssueLabelVariables,
+)
 from ._generated.ArchiveIssue import (
     DOCUMENT as ARCHIVE_ISSUE,
     ArchiveIssueResult,
@@ -57,6 +62,12 @@ from ._generated.CreateIssueRelation import (
     IssueRelationCreateInput,
     IssueRelationType,
 )
+from ._generated.CreateProject import (
+    DOCUMENT as CREATE_PROJECT,
+    CreateProjectResult,
+    CreateProjectVariables,
+    ProjectCreateInput,
+)
 from ._generated.DeleteAttachment import (
     DOCUMENT as DELETE_ATTACHMENT,
     DeleteAttachmentResult,
@@ -76,6 +87,16 @@ from ._generated.DeleteIssueLabel import (
     DOCUMENT as DELETE_ISSUE_LABEL,
     DeleteIssueLabelResult,
     DeleteIssueLabelVariables,
+)
+from ._generated.DeleteProject import (
+    DOCUMENT as DELETE_PROJECT,
+    DeleteProjectResult,
+    DeleteProjectVariables,
+)
+from ._generated.RemoveIssueLabel import (
+    DOCUMENT as REMOVE_ISSUE_LABEL,
+    RemoveIssueLabelResult,
+    RemoveIssueLabelVariables,
 )
 from ._generated.UnarchiveIssue import (
     DOCUMENT as UNARCHIVE_ISSUE,
@@ -109,6 +130,7 @@ if TYPE_CHECKING:
         IssueFields,
         IssueLabelRefFields,
         IssueRelationFields,
+        ProjectFields,
     )
     from .client import LinearClient
 
@@ -176,6 +198,58 @@ class LinearMutations:
         if issue is None:
             error_msg = (
                 f"Failed to update issue {issue_id}: API did not return an issue object"
+            )
+            raise ValueError(error_msg)
+        return issue
+
+    async def add_issue_label(self, issue_id: str, label_id: str) -> IssueFields:
+        """Add one label to an issue without touching its other labels.
+
+        Args:
+            issue_id: The ID of the issue.
+            label_id: The ID of the label to add.
+
+        Returns:
+            The updated issue.
+
+        Raises:
+            ValueError: If the API reports success but returns no issue.
+        """
+        data = await self._client.execute_async(
+            ADD_ISSUE_LABEL,
+            dump_variables(AddIssueLabelVariables(id=issue_id, label_id=label_id)),
+        )
+        issue = AddIssueLabelResult.model_validate(data).issue_add_label.issue
+        if issue is None:
+            error_msg = (
+                f"Failed to add label to issue {issue_id}: "
+                "API did not return an issue object"
+            )
+            raise ValueError(error_msg)
+        return issue
+
+    async def remove_issue_label(self, issue_id: str, label_id: str) -> IssueFields:
+        """Remove one label from an issue without touching its other labels.
+
+        Args:
+            issue_id: The ID of the issue.
+            label_id: The ID of the label to remove.
+
+        Returns:
+            The updated issue.
+
+        Raises:
+            ValueError: If the API reports success but returns no issue.
+        """
+        data = await self._client.execute_async(
+            REMOVE_ISSUE_LABEL,
+            dump_variables(RemoveIssueLabelVariables(id=issue_id, label_id=label_id)),
+        )
+        issue = RemoveIssueLabelResult.model_validate(data).issue_remove_label.issue
+        if issue is None:
+            error_msg = (
+                f"Failed to remove label from issue {issue_id}: "
+                "API did not return an issue object"
             )
             raise ValueError(error_msg)
         return issue
@@ -249,6 +323,44 @@ class LinearMutations:
             dump_variables(UnarchiveIssueVariables(id=issue_id)),
         )
         return UnarchiveIssueResult.model_validate(data).issue_unarchive.success
+
+    async def create_project(self, input_: ProjectCreateInput) -> ProjectFields:
+        """Create a new project.
+
+        Args:
+            input_: The project to create. ``name`` and ``team_ids`` are required
+                by Linear.
+
+        Returns:
+            The newly created project.
+
+        Raises:
+            ValueError: If the API reports success but returns no project.
+        """
+        data = await self._client.execute_async(
+            CREATE_PROJECT,
+            dump_variables(CreateProjectVariables(input=input_)),
+        )
+        project = CreateProjectResult.model_validate(data).project_create.project
+        if project is None:
+            error_msg = "Failed to create project: API did not return a project object"
+            raise ValueError(error_msg)
+        return project
+
+    async def delete_project(self, project_id: str) -> bool:
+        """Delete (trash) a project; Linear can restore it later.
+
+        Args:
+            project_id: The ID of the project to delete.
+
+        Returns:
+            True if Linear reported success.
+        """
+        data = await self._client.execute_async(
+            DELETE_PROJECT,
+            dump_variables(DeleteProjectVariables(id=project_id)),
+        )
+        return DeleteProjectResult.model_validate(data).project_delete.success
 
     async def create_comment(self, issue_id: str, body: str) -> CommentFields:
         """Comment on an issue.

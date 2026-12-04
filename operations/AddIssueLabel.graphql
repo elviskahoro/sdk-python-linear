@@ -1,0 +1,8 @@
+mutation AddIssueLabel($id: String!, $labelId: String!) {
+  issueAddLabel(id: $id, labelId: $labelId) {
+    success
+    issue {
+      ...IssueFields
+    }
+  }
+}
