@@ -617,7 +617,11 @@ class LinearQueries:
             filter: A Linear ``IssueFilter`` as a plain ``dict[str, Any]``, e.g.
                 ``{"team": {"id": {"eq": team_id}}}``. Pass GraphQL wire keys
                 unchanged (for example, ``in`` and ``nin``); Linear validates the
-                full filter grammar server-side.
+                full filter grammar server-side. Title, label, attachment and
+                creator filters are all plain dict entries, e.g.
+                ``{"title": {"containsIgnoreCase": "invoice"},
+                "labels": {"some": {"name": {"eq": "inbox"}}},
+                "attachments": {"some": {"url": {"eq": url}}}}``.
             first: Page size.
             after: Cursor from a previous page's ``page_info.end_cursor``.
             order_by: Sort field.

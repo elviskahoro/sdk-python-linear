@@ -8,6 +8,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `update_comment(comment_id, body)` and `delete_comment(comment_id)` on
+  `LinearMutations` and `LinearWorkflow` (`commentUpdate` / `commentDelete`).
 - `LinearQueries.get_comment(comment_id)` returns a comment with its parent
   issue, author, and parent comment id (`None` when missing).
 - `LinearQueries.list_comment_children_page` and `iter_comment_children` page
