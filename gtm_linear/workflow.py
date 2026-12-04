@@ -733,6 +733,24 @@ class LinearWorkflow:
     def update_issue(self, issue_id: str, update: IssueUpdateInput) -> IssueFields:
         return self._run(self.update_issue_async(issue_id, update))
 
+    async def add_issue_label_async(self, issue_id: str, label_id: str) -> IssueFields:
+        return await self._mutations.add_issue_label(issue_id, label_id)
+
+    @_sync_doc(LinearMutations.add_issue_label)
+    def add_issue_label(self, issue_id: str, label_id: str) -> IssueFields:
+        return self._run(self.add_issue_label_async(issue_id, label_id))
+
+    async def remove_issue_label_async(
+        self,
+        issue_id: str,
+        label_id: str,
+    ) -> IssueFields:
+        return await self._mutations.remove_issue_label(issue_id, label_id)
+
+    @_sync_doc(LinearMutations.remove_issue_label)
+    def remove_issue_label(self, issue_id: str, label_id: str) -> IssueFields:
+        return self._run(self.remove_issue_label_async(issue_id, label_id))
+
     async def delete_issue_async(self, issue_id: str) -> bool:
         return await self._mutations.delete_issue(issue_id)
 

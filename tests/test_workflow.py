@@ -124,6 +124,16 @@ async def test_async_facade_delegates_every_query_and_mutation(
         "update_issue",
         mutation("update_issue", "issue"),
     )
+    monkeypatch.setattr(
+        LinearMutations,
+        "add_issue_label",
+        mutation("add_issue_label", "issue"),
+    )
+    monkeypatch.setattr(
+        LinearMutations,
+        "remove_issue_label",
+        mutation("remove_issue_label", "issue"),
+    )
     monkeypatch.setattr(LinearMutations, "delete_issue", mutation("delete_issue", True))
     monkeypatch.setattr(
         LinearMutations,
@@ -176,6 +186,8 @@ async def test_async_facade_delegates_every_query_and_mutation(
         assert await linear.get_viewer_async() == "viewer"
         assert await linear.create_issue_async(cast("Any", "create")) == "issue"
         assert await linear.update_issue_async("i", cast("Any", "update")) == "issue"
+        assert await linear.add_issue_label_async("i", "l") == "issue"
+        assert await linear.remove_issue_label_async("i", "l") == "issue"
         assert await linear.delete_issue_async("i") is True
         assert await linear.create_comment_async("i", "body") == "comment"
         assert (
@@ -223,6 +235,8 @@ async def test_async_facade_delegates_every_query_and_mutation(
         "get_viewer",
         "create_issue",
         "update_issue",
+        "add_issue_label",
+        "remove_issue_label",
         "delete_issue",
         "create_comment",
         "create_attachment",
@@ -270,6 +284,8 @@ def test_sync_wrappers_inherit_docstrings_without_wraps_binding() -> None:
         (LinearWorkflow.get_viewer, LinearQueries.get_viewer),
         (LinearWorkflow.create_issue, LinearMutations.create_issue),
         (LinearWorkflow.update_issue, LinearMutations.update_issue),
+        (LinearWorkflow.add_issue_label, LinearMutations.add_issue_label),
+        (LinearWorkflow.remove_issue_label, LinearMutations.remove_issue_label),
         (LinearWorkflow.delete_issue, LinearMutations.delete_issue),
         (LinearWorkflow.create_comment, LinearMutations.create_comment),
         (LinearWorkflow.create_attachment, LinearMutations.create_attachment),
