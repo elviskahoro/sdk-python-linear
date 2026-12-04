@@ -52,6 +52,16 @@ from ._generated.CreateIssueRelation import (
     IssueRelationCreateInput,
     IssueRelationType,
 )
+from ._generated.ArchiveIssue import (
+    DOCUMENT as ARCHIVE_ISSUE,
+    ArchiveIssueResult,
+    ArchiveIssueVariables,
+)
+from ._generated.UnarchiveIssue import (
+    DOCUMENT as UNARCHIVE_ISSUE,
+    UnarchiveIssueResult,
+    UnarchiveIssueVariables,
+)
 from ._generated.DeleteIssue import (
     DOCUMENT as DELETE_ISSUE,
     DeleteIssueResult,
@@ -157,6 +167,36 @@ class LinearMutations:
             dump_variables(DeleteIssueVariables(id=issue_id)),
         )
         return DeleteIssueResult.model_validate(data).issue_delete.success
+
+    async def archive_issue(self, issue_id: str) -> bool:
+        """Archive an issue (recoverable, unlike ``delete_issue``).
+
+        Args:
+            issue_id: The ID of the issue to archive.
+
+        Returns:
+            True if Linear reported success.
+        """
+        data = await self._client.execute_async(
+            ARCHIVE_ISSUE,
+            dump_variables(ArchiveIssueVariables(id=issue_id)),
+        )
+        return ArchiveIssueResult.model_validate(data).issue_archive.success
+
+    async def unarchive_issue(self, issue_id: str) -> bool:
+        """Restore a previously archived issue.
+
+        Args:
+            issue_id: The ID of the issue to unarchive.
+
+        Returns:
+            True if Linear reported success.
+        """
+        data = await self._client.execute_async(
+            UNARCHIVE_ISSUE,
+            dump_variables(UnarchiveIssueVariables(id=issue_id)),
+        )
+        return UnarchiveIssueResult.model_validate(data).issue_unarchive.success
 
     async def create_comment(self, issue_id: str, body: str) -> CommentFields:
         """Comment on an issue.

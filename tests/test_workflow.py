@@ -127,6 +127,16 @@ async def test_async_facade_delegates_every_query_and_mutation(
     monkeypatch.setattr(LinearMutations, "delete_issue", mutation("delete_issue", True))
     monkeypatch.setattr(
         LinearMutations,
+        "archive_issue",
+        mutation("archive_issue", True),
+    )
+    monkeypatch.setattr(
+        LinearMutations,
+        "unarchive_issue",
+        mutation("unarchive_issue", True),
+    )
+    monkeypatch.setattr(
+        LinearMutations,
         "create_comment",
         mutation("create_comment", "comment"),
     )
@@ -177,6 +187,8 @@ async def test_async_facade_delegates_every_query_and_mutation(
         assert await linear.create_issue_async(cast("Any", "create")) == "issue"
         assert await linear.update_issue_async("i", cast("Any", "update")) == "issue"
         assert await linear.delete_issue_async("i") is True
+        assert await linear.archive_issue_async("i") is True
+        assert await linear.unarchive_issue_async("i") is True
         assert await linear.create_comment_async("i", "body") == "comment"
         assert (
             await linear.create_attachment_async(
@@ -224,6 +236,8 @@ async def test_async_facade_delegates_every_query_and_mutation(
         "create_issue",
         "update_issue",
         "delete_issue",
+        "archive_issue",
+        "unarchive_issue",
         "create_comment",
         "create_attachment",
         "create_issue_relation",
@@ -271,6 +285,8 @@ def test_sync_wrappers_inherit_docstrings_without_wraps_binding() -> None:
         (LinearWorkflow.create_issue, LinearMutations.create_issue),
         (LinearWorkflow.update_issue, LinearMutations.update_issue),
         (LinearWorkflow.delete_issue, LinearMutations.delete_issue),
+        (LinearWorkflow.archive_issue, LinearMutations.archive_issue),
+        (LinearWorkflow.unarchive_issue, LinearMutations.unarchive_issue),
         (LinearWorkflow.create_comment, LinearMutations.create_comment),
         (LinearWorkflow.create_attachment, LinearMutations.create_attachment),
         (LinearWorkflow.create_issue_label, LinearMutations.create_issue_label),

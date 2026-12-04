@@ -1,0 +1,5 @@
+mutation UnarchiveIssue($id: String!) {
+  issueUnarchive(id: $id) {
+    success
+  }
+}

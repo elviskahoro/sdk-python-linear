@@ -204,6 +204,26 @@ async def test_delete_issue_returns_success_bool() -> None:
             assert await LinearMutations(client).delete_issue("iss-1") is True
 
 
+@pytest.mark.parametrize(
+    ("method", "root"),
+    [("archive_issue", "issueArchive"), ("unarchive_issue", "issueUnarchive")],
+)
+async def test_archive_and_unarchive_issue_return_success_bool(
+    method: str,
+    root: str,
+) -> None:
+    with respx.mock:
+        route = respx.post(API_URL).mock(
+            return_value=httpx.Response(
+                200,
+                json={"data": {root: {"success": True}}},
+            ),
+        )
+        async with LinearClient(api_key="key") as client:
+            assert await getattr(LinearMutations(client), method)("iss-1") is True
+        assert root in route.calls.last.request.content.decode()
+
+
 async def test_create_comment() -> None:
     with respx.mock:
         route = respx.post(API_URL).mock(

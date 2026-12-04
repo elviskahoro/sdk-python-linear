@@ -740,6 +740,20 @@ class LinearWorkflow:
     def delete_issue(self, issue_id: str) -> bool:
         return self._run(self.delete_issue_async(issue_id))
 
+    async def archive_issue_async(self, issue_id: str) -> bool:
+        return await self._mutations.archive_issue(issue_id)
+
+    @_sync_doc(LinearMutations.archive_issue)
+    def archive_issue(self, issue_id: str) -> bool:
+        return self._run(self.archive_issue_async(issue_id))
+
+    async def unarchive_issue_async(self, issue_id: str) -> bool:
+        return await self._mutations.unarchive_issue(issue_id)
+
+    @_sync_doc(LinearMutations.unarchive_issue)
+    def unarchive_issue(self, issue_id: str) -> bool:
+        return self._run(self.unarchive_issue_async(issue_id))
+
     async def create_comment_async(self, issue_id: str, body: str) -> CommentFields:
         return await self._mutations.create_comment(issue_id, body)
 
