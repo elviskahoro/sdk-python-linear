@@ -600,3 +600,35 @@ async def test_create_issue_label_sends_color() -> None:
         "name": "C",
         "color": "#00ff00",
     }
+
+
+async def test_update_issue_state_and_labels_sends_only_given_fields() -> None:
+    payload = {
+        "id": "iss-1",
+        "identifier": "ENG-1",
+        "state": {"id": "st-2", "name": "Done"},
+        "labels": {"nodes": []},
+    }
+    with respx.mock:
+        route = respx.post(API_URL).mock(
+            return_value=httpx.Response(
+                200,
+                json={
+                    "data": {"issueUpdate": {"success": True, "issue": payload}},
+                },
+            ),
+        )
+        async with LinearClient(api_key="key") as client:
+            issue = await LinearMutations(client).update_issue_state_and_labels(
+                "iss-1",
+                state_id="st-2",
+                label_ids=[],
+            )
+
+    body = json.loads(route.calls.last.request.read())
+    assert body["variables"] == {
+        "id": "iss-1",
+        "input": {"stateId": "st-2", "labelIds": []},
+    }
+    assert issue.state.name == "Done"
+    assert issue.labels.nodes == []

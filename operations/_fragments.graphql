@@ -136,6 +136,16 @@ fragment IssueFields on Issue {
   }
 }
 
+fragment IssueStateLabelsFields on Issue {
+  id
+  identifier
+  state {
+    id
+    name
+  }
+  labels { nodes { ...IssueLabelRefFields } }
+}
+
 fragment IssueSearchResultFields on IssueSearchResult {
   id
   identifier

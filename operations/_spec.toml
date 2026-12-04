@@ -91,6 +91,13 @@ state = ["id", "name", "type"]
 assignee = "UserFields"
 project = ["id", "name"]
 
+[fragments.IssueStateLabelsFields]
+on = "Issue"
+fields = ["id", "identifier"]
+[fragments.IssueStateLabelsFields.expand]
+state = ["id", "name"]
+labels = "IssueLabelRefFields"
+
 [fragments.IssueSearchResultFields]
 on = "IssueSearchResult"
 fields = ["id", "identifier", "title", "description", "url", "priority"]
@@ -132,6 +139,13 @@ team = ["id", "key"]
 kind = "query"
 root = "issue"
 fragment = "IssueFields"
+variables = { id = "String!" }
+arguments = { id = "$id" }
+
+[operations.GetIssueStateLabels]
+kind = "query"
+root = "issue"
+fragment = "IssueStateLabelsFields"
 variables = { id = "String!" }
 arguments = { id = "$id" }
 
@@ -208,6 +222,13 @@ arguments = { input = "$input" }
 kind = "mutation"
 root = "issueUpdate"
 fragment = "IssueFields"
+variables = { id = "String!", input = "IssueUpdateInput!" }
+arguments = { id = "$id", input = "$input" }
+
+[operations.UpdateIssueStateLabels]
+kind = "mutation"
+root = "issueUpdate"
+fragment = "IssueStateLabelsFields"
 variables = { id = "String!", input = "IssueUpdateInput!" }
 arguments = { id = "$id", input = "$input" }
 

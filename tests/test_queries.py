@@ -1054,3 +1054,40 @@ async def test_resolve_workflow_state_duplicate_name_raises(
         await _resolve(monkeypatch, states, "completed", "Done")
     assert info.value.multiple is True
     assert info.value.state_type == "Done"
+
+
+def _state_labels_payload() -> dict:
+    return {
+        "id": "iss-1",
+        "identifier": "ENG-1",
+        "state": {"id": "st-1", "name": "Todo"},
+        "labels": {"nodes": [{"id": "l-1", "name": "bug"}]},
+    }
+
+
+async def test_get_issue_state_and_labels_is_one_request() -> None:
+    with respx.mock:
+        route = respx.post(API_URL).mock(
+            return_value=httpx.Response(
+                200,
+                json={"data": {"issue": _state_labels_payload()}},
+            ),
+        )
+        async with LinearClient(api_key="key") as client:
+            issue = await LinearQueries(client).get_issue_state_and_labels("iss-1")
+
+    assert route.call_count == 1
+    assert issue is not None
+    assert issue.state.name == "Todo"
+    assert [label.name for label in issue.labels.nodes] == ["bug"]
+
+
+async def test_get_issue_state_and_labels_returns_none_when_missing() -> None:
+    with respx.mock:
+        respx.post(API_URL).mock(
+            return_value=httpx.Response(200, json={"data": {"issue": None}}),
+        )
+        async with LinearClient(api_key="key") as client:
+            assert (
+                await LinearQueries(client).get_issue_state_and_labels("nope") is None
+            )

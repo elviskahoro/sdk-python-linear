@@ -308,6 +308,32 @@ class AttachmentLookupIssueFields(LinearModel):
     """Attachments associated with the issue."""
 
 
+class IssueStateLabelsFieldsState(LinearModel):
+    """A state in a team's workflow, representing an issue status such as Triage, Backlog, Todo, In Progress, In Review, Done, or Canceled. Each team has its own set of workflow states that define the progression of issues through the team's process. Workflow states have a type that categorizes them (triage, backlog, unstarted, started, completed, canceled), a position that determines their display order, and a color for visual identification. States can be inherited from parent teams to sub-teams."""
+
+    id: str
+    """The unique identifier of the entity."""
+    name: str
+    """The state's human-readable name (e.g., 'In Progress', 'Done', 'Backlog')."""
+
+
+class IssueStateLabelsFieldsLabels(LinearModel):
+    nodes: list[IssueLabelRefFields]
+
+
+class IssueStateLabelsFields(LinearModel):
+    """GraphQL type: Issue."""
+
+    id: str
+    """The unique identifier of the entity."""
+    identifier: str
+    """Issue's human readable identifier (e.g. ENG-123)."""
+    state: IssueStateLabelsFieldsState
+    """The workflow state (issue status) that the issue is currently in. Workflow states represent the issue's progress through the team's workflow, such as Triage, Todo, In Progress, Done, or Canceled."""
+    labels: IssueStateLabelsFieldsLabels
+    """Labels associated with this issue."""
+
+
 class IssueContextCommentFieldsExternalUser(LinearModel):
     """An external user who interacts with Linear through an integrated external service (such as Slack, Jira, GitHub, GitLab, Salesforce, or Microsoft Teams) but does not have a Linear account. External users can create issues, post comments, and add reactions from their respective platforms. They are identified by service-specific user IDs and may optionally have an email address. External users are scoped to a single workspace."""
 
