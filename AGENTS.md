@@ -71,14 +71,27 @@ For commands that may prompt, use non-interactive options such as
 
 ## Build & Test
 
+**Never run anything locally. All commands (tests, lint, codegen checks,
+scripts) run in an RWX sandbox.** The sandbox config is `.rwx/sandbox.yml`
+(uv + `uv sync` on Python 3.13, repo cloned). `rwx sandbox exec` syncs local
+changes up, runs the command, and syncs changes back. The sandbox persists
+between calls, is keyed on git branch + config path, and stops after 30 minutes
+idle. Authenticate per command with
+`RWX_ACCESS_TOKEN="$RWX_ACCESS_TOKEN_ELVISKAHORO"` (see "RWX CLI" below).
+
 ```bash
-uv sync                                       # install locked deps into .venv
-uv run pytest -q                              # test suite (network tests deselected)
-uv run python scripts/gen_operations.py --check   # operations/*.graphql vs _spec.toml
-uv run python scripts/codegen.py --check      # generated models vs pinned schema
-trunk check --all                             # lint (run uv sync first: pyright/pyrefly
-                                              # resolve deps through .venv)
+rwx sandbox exec -- uv run pytest -q                                # test suite (network tests deselected)
+rwx sandbox exec -- uv run python scripts/gen_operations.py --check # operations/*.graphql vs _spec.toml
+rwx sandbox exec -- uv run python scripts/codegen.py --check        # generated models vs pinned schema
+rwx sandbox exec -- trunk check --all                               # lint (may need trunk installed in sandbox.yml)
+rwx sandbox reset                                                   # discard sandbox state and start fresh
 ```
+
+Other sandbox commands: `rwx sandbox start --wait`, `push`, `list`, `stop`.
+Full-pipeline runs: `rwx run .rwx/tests.yml --wait`. Docs:
+https://www.rwx.com/docs/sandboxes. Skill: `rwx skill status|update`
+(`.agents/skills/rwx/SKILL.md` carries repo-local additions; `update` skips it
+when modified, and `--force` overwrites, so re-apply the additions after).
 
 CI core logic (pytest, generated-code checks, lean-install) lives in `ci/`
 (Dagger SDK program; `ci/run.sh <test|lean-install|all>`, see
