@@ -78,18 +78,16 @@ from ._generated.DeleteIssueLabel import (
     DeleteIssueLabelResult,
     DeleteIssueLabelVariables,
 )
-<<<<<<< HEAD
 from ._generated.DeleteProject import (
     DOCUMENT as DELETE_PROJECT,
     DeleteProjectResult,
     DeleteProjectVariables,
-=======
+)
 from ._generated.UpdateComment import (
     DOCUMENT as UPDATE_COMMENT,
     CommentUpdateInput,
     UpdateCommentResult,
     UpdateCommentVariables,
->>>>>>> origin/main
 )
 from ._generated.UpdateIssue import (
     DOCUMENT as UPDATE_ISSUE,
