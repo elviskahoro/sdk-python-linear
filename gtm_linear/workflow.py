@@ -510,11 +510,13 @@ class LinearWorkflow:
         issue_id: str,
         first: int = 50,
         after: str | None = None,
+        filter: dict[str, Any] | None = None,  # noqa: A002
     ) -> ListIssueCommentsResultIssueComments:
         return await self._queries.list_issue_comments_page(
             issue_id,
             first=first,
             after=after,
+            filter=filter,
         )
 
     @_sync_doc(LinearQueries.list_issues_page)
