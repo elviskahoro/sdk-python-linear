@@ -1,4 +1,4 @@
-"""Typed errors for Linear API failures.
+"""Typed errors for Linear API and signed upload failures.
 
 Linear returns errors in the standard GraphQL envelope, with a machine-readable code
 under ``extensions.code``. That structure is modelled here so callers can branch on
@@ -181,6 +181,15 @@ class LinearHTTPError(LinearAPIError):
         self.status_code = status_code
         self.body = body
         super().__init__(message, headers=headers)
+
+
+class LinearStorageError(LinearAPIError):
+    """A pre-signed file upload request to storage failed."""
+
+    def __init__(self, message: str, status_code: int | None = None) -> None:
+        """Store the storage response status when one was received."""
+        self.status_code = status_code
+        super().__init__(message)
 
 
 class LinearResponseError(LinearAPIError):
