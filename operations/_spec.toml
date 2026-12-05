@@ -402,6 +402,13 @@ field = "comments"
 fragment = "IssueContextCommentFields"
 arguments = { first = "$first", after = "$after", includeArchived = "$includeArchived", filter = "$filter" }
 
+[operations.ListComments]
+kind = "query"
+root = "comments"
+fragment = "CommentWithIssueFields"
+variables = { filter = "CommentFilter", first = "Int!", after = "String", includeArchived = "Boolean!" }
+arguments = { filter = "$filter", first = "$first", after = "$after", includeArchived = "$includeArchived" }
+
 [operations.GetComment]
 kind = "query"
 root = "comment"

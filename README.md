@@ -270,6 +270,7 @@ methods also accept human-readable issue identifiers.
 | Method | Args | Returns | Notes |
 | --- | --- | --- | --- |
 | `get_issue(issue_id)` | `str` | `Issue \| None` | Returns `None` on not-found (not an error) |
+| `list_comments_page(filter=None, first=50, after=None, include_archived=False)` | `dict \| None`, `int`, `str \| None`, `bool` | `ListCommentsResultComments` | One workspace-wide comment page filtered server-side by a `CommentFilter` (e.g. `{"body": {"contains": text}}`); each node carries its `issue` (`id`, `identifier`, `title`, `url`). `iter_comments(filter, page_size=50, limit=None, include_archived=False)` is the iterator variant (async on `LinearQueries`; `LinearWorkflow` has `iter_comments_async` and a sync twin) |
 | `list_issue_comments_page(issue_id, first=50, after=None, include_archived=False)` | `str`, `int`, `str \| None`, `bool` | `IssueCommentConnection` | One typed comment page, including workspace or external author |
 | `iter_issue_comments(issue_id, page_size=50, limit=None, include_archived=False)` | `str`, `int`, `int \| None`, `bool` | `AsyncIterator[IssueContextComment]` | Follows every comment page automatically |
 | `list_issue_attachments_page(issue_id, first=50, after=None, include_archived=False)` | `str`, `int`, `str \| None`, `bool` | `IssueAttachmentConnection` | One typed attachment page with source metadata |
