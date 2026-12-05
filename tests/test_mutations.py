@@ -1029,3 +1029,33 @@ async def test_upload_file_raises_when_no_upload_details() -> None:
         async with LinearClient(api_key="key") as client:
             with pytest.raises(ValueError, match="no upload details"):
                 await LinearMutations(client).upload_file(b"x", "x.txt", "text/plain")
+
+
+async def test_create_comment_reply_sends_parent_id() -> None:
+    with respx.mock:
+        route = respx.post(API_URL).mock(
+            return_value=httpx.Response(
+                200,
+                json={
+                    "data": {
+                        "commentCreate": {
+                            "success": True,
+                            "comment": {
+                                "id": "c-2",
+                                "body": "re",
+                                "url": "https://linear.app/x/comment/c-2",
+                                "createdAt": "2026-01-01T00:00:00.000Z",
+                            },
+                        },
+                    },
+                },
+            ),
+        )
+        async with LinearClient(api_key="key") as client:
+            await LinearMutations(client).create_comment("iss-1", "re", "c-1")
+    body = json.loads(route.calls.last.request.read())
+    assert body["variables"]["input"] == {
+        "issueId": "iss-1",
+        "body": "re",
+        "parentId": "c-1",
+    }
