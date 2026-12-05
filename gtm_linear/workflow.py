@@ -904,6 +904,39 @@ class LinearWorkflow:
     def create_attachment(self, input_: AttachmentCreateInput) -> AttachmentFields:
         return self._run(self.create_attachment_async(input_))
 
+    async def upload_file_async(
+        self,
+        content: bytes,
+        filename: str,
+        content_type: str,
+        *,
+        make_public: bool | None = None,
+    ) -> str:
+        return await self._mutations.upload_file(
+            content,
+            filename,
+            content_type,
+            make_public=make_public,
+        )
+
+    @_sync_doc(LinearMutations.upload_file)
+    def upload_file(
+        self,
+        content: bytes,
+        filename: str,
+        content_type: str,
+        *,
+        make_public: bool | None = None,
+    ) -> str:
+        return self._run(
+            self.upload_file_async(
+                content,
+                filename,
+                content_type,
+                make_public=make_public,
+            ),
+        )
+
     async def create_issue_relation_async(
         self,
         input_: IssueRelationCreateInput,

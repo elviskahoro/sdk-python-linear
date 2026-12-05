@@ -25,6 +25,7 @@ from gtm_linear import (
     LinearAPIError,
     LinearClient,
     LinearMutations,
+    LinearStorageError,
 )
 from gtm_linear._generated.CreateIssue import SLADayCountType
 from tests.conftest import API_URL, issue_payload
@@ -887,8 +888,18 @@ async def test_delete_project_returns_success_bool() -> None:
     assert sent == {"id": "p1"}
 
 
-async def test_upload_file_requests_url_then_puts_without_api_key() -> None:
+@pytest.mark.parametrize(
+    "signed_content_type",
+    [None, "image/png"],
+    ids=["default-content-type", "case-insensitive-signed-content-type"],
+)
+async def test_upload_file_requests_url_then_puts_without_api_key(
+    signed_content_type: str | None,
+) -> None:
     upload_url = "https://storage.example.com/signed"
+    upload_headers = [{"key": "x-amz-acl", "value": "private"}]
+    if signed_content_type is not None:
+        upload_headers.append({"key": "content-type", "value": signed_content_type})
     with respx.mock:
         gql = respx.post(API_URL).mock(
             return_value=httpx.Response(
@@ -903,7 +914,7 @@ async def test_upload_file_requests_url_then_puts_without_api_key() -> None:
                                 "filename": "b.png",
                                 "size": 3,
                                 "uploadUrl": upload_url,
-                                "headers": [{"key": "x-amz-acl", "value": "private"}],
+                                "headers": upload_headers,
                             },
                         },
                     },
@@ -925,7 +936,86 @@ async def test_upload_file_requests_url_then_puts_without_api_key() -> None:
     assert request.read() == b"abc"
     assert request.headers["x-amz-acl"] == "private"
     assert request.headers["content-type"] == "image/png"
+    assert request.headers.get_list("content-type") == ["image/png"]
     assert "authorization" not in request.headers
+
+
+async def test_upload_file_forwards_make_public_true() -> None:
+    upload_url = "https://storage.example.com/signed"
+    with respx.mock:
+        gql = respx.post(API_URL).mock(
+            return_value=httpx.Response(
+                200,
+                json={
+                    "data": {
+                        "fileUpload": {
+                            "success": True,
+                            "uploadFile": {
+                                "assetUrl": "https://uploads.linear.app/a/b.png",
+                                "contentType": "image/png",
+                                "filename": "b.png",
+                                "size": 3,
+                                "uploadUrl": upload_url,
+                                "headers": [],
+                            },
+                        },
+                    },
+                },
+            ),
+        )
+        respx.put(upload_url).mock(return_value=httpx.Response(200))
+        async with LinearClient(api_key="key") as client:
+            await LinearMutations(client).upload_file(
+                b"abc",
+                "b.png",
+                "image/png",
+                make_public=True,
+            )
+
+    sent = json.loads(gql.calls.last.request.read())["variables"]
+    assert sent == {
+        "contentType": "image/png",
+        "filename": "b.png",
+        "size": 3,
+        "makePublic": True,
+    }
+
+
+async def test_upload_file_wraps_storage_http_error() -> None:
+    upload_url = "https://storage.example.com/signed"
+    with respx.mock:
+        respx.post(API_URL).mock(
+            return_value=httpx.Response(
+                200,
+                json={
+                    "data": {
+                        "fileUpload": {
+                            "success": True,
+                            "uploadFile": {
+                                "assetUrl": "https://uploads.linear.app/a/b.png",
+                                "contentType": "image/png",
+                                "filename": "b.png",
+                                "size": 3,
+                                "uploadUrl": upload_url,
+                                "headers": [],
+                            },
+                        },
+                    },
+                },
+            ),
+        )
+        respx.put(upload_url).mock(return_value=httpx.Response(403))
+        async with LinearClient(api_key="key") as client:
+            with pytest.raises(LinearStorageError, match="HTTP status 403") as caught:
+                await LinearMutations(client).upload_file(
+                    b"abc",
+                    "b.png",
+                    "image/png",
+                )
+
+    assert isinstance(caught.value, LinearAPIError)
+    assert caught.value.status_code == 403
+    assert isinstance(caught.value.__cause__, httpx.HTTPStatusError)
 
 
 async def test_upload_file_raises_when_no_upload_details() -> None:
