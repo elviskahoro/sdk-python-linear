@@ -72,6 +72,12 @@ from ._generated.ListCommentChildren import (
     ListCommentChildrenResultCommentChildren,
     ListCommentChildrenVariables,
 )
+from ._generated.ListComments import (
+    DOCUMENT as LIST_COMMENTS,
+    ListCommentsResult,
+    ListCommentsResultComments,
+    ListCommentsVariables,
+)
 from ._generated.ListIssueAttachments import (
     DOCUMENT as LIST_ISSUE_ATTACHMENTS,
     ListIssueAttachmentsResult,
@@ -315,6 +321,61 @@ class LinearQueries:
         async def fetch(cursor: str | None) -> ListCommentChildrenResultCommentChildren:
             return await self.list_comment_children_page(
                 comment_id,
+                first=page_size,
+                after=cursor,
+                include_archived=include_archived,
+            )
+
+        return paginate(fetch, limit=limit)
+
+    async def list_comments_page(
+        self,
+        filter: dict[str, Any] | None = None,  # noqa: A002
+        first: int = 50,
+        after: str | None = None,
+        *,
+        include_archived: bool = False,
+    ) -> ListCommentsResultComments:
+        """Fetch one page of comments across the whole workspace.
+
+        Args:
+            filter: A Linear ``CommentFilter`` as a plain ``dict[str, Any]``, e.g.
+                ``{"body": {"contains": email_id}}``, applied server-side.
+            first: Page size.
+            after: Cursor from a previous page's ``page_info.end_cursor``.
+            include_archived: Whether to include archived comments.
+
+        Returns:
+            The page; each node carries its parent ``issue`` (``id``,
+            ``identifier``, ``title``, ``url``).
+        """
+        data = await self._client.execute_async(
+            LIST_COMMENTS,
+            dump_variables(
+                ListCommentsVariables(
+                    filter=filter,
+                    first=first,
+                    after=after,
+                    include_archived=include_archived,
+                ),
+            ),
+        )
+        return ListCommentsResult.model_validate(data).comments
+
+    def iter_comments(
+        self,
+        filter: dict[str, Any] | None = None,  # noqa: A002
+        *,
+        page_size: int = 50,
+        limit: int | None = None,
+        include_archived: bool = False,
+    ) -> AsyncIterator[CommentWithIssueFields]:
+        """Iterate workspace-wide comments matching a ``CommentFilter``."""
+        validate_pagination_options(page_size, limit)
+
+        async def fetch(cursor: str | None) -> ListCommentsResultComments:
+            return await self.list_comments_page(
+                filter,
                 first=page_size,
                 after=cursor,
                 include_archived=include_archived,

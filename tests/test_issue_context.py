@@ -469,3 +469,40 @@ async def test_issue_comment_listing_exposes_parent_id() -> None:
         },
     )
     assert result.issue.comments.nodes[0].parent.id == "c-1"
+
+async def test_list_comments_page_sends_filter_and_returns_issue() -> None:
+    body_filter = {"body": {"contains": "msg-1"}}
+    node = {
+        **_comment("comment-1"),
+        "updatedAt": "2026-09-01T12:00:00Z",
+        "issue": {
+            "id": "issue-1",
+            "identifier": "ENG-1",
+            "title": "T",
+            "url": "https://linear.app/acme/issue/ENG-1",
+        },
+        "parent": None,
+    }
+    with respx.mock:
+        route = respx.post(API_URL).mock(
+            return_value=httpx.Response(
+                200,
+                json={
+                    "data": {
+                        "comments": {
+                            "nodes": [node],
+                            "pageInfo": page_info_payload(),
+                        },
+                    },
+                },
+            ),
+        )
+        async with LinearClient(api_key="key") as client:
+            queries = LinearQueries(client)
+            page = await queries.list_comments_page(body_filter)
+            items = [c async for c in queries.iter_comments(body_filter)]
+
+    assert page.nodes[0].issue.id == "issue-1"
+    assert [c.id for c in items] == ["comment-1"]
+    for call in route.calls:
+        assert json.loads(call.request.content)["variables"]["filter"] == body_filter

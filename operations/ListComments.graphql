@@ -1,0 +1,10 @@
+query ListComments($filter: CommentFilter, $first: Int!, $after: String, $includeArchived: Boolean!) {
+  comments(filter: $filter, first: $first, after: $after, includeArchived: $includeArchived) {
+    nodes {
+      ...CommentWithIssueFields
+    }
+    pageInfo {
+      ...PageInfoFields
+    }
+  }
+}
