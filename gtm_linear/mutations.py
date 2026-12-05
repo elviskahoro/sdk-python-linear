@@ -426,12 +426,18 @@ class LinearMutations:
         )
         return DeleteProjectResult.model_validate(data).project_delete.success
 
-    async def create_comment(self, issue_id: str, body: str) -> CommentFields:
+    async def create_comment(
+        self,
+        issue_id: str,
+        body: str,
+        parent_id: str | None = None,
+    ) -> CommentFields:
         """Comment on an issue.
 
         Args:
             issue_id: The ID of the issue to comment on.
             body: The comment body, as markdown.
+            parent_id: Optional ID of the comment to reply to (threads the reply).
 
         Returns:
             The newly created comment.
@@ -442,6 +448,8 @@ class LinearMutations:
                 comment fails model validation rather than reaching this code.
         """
         comment_input = CommentCreateInput(issue_id=issue_id, body=body)
+        if parent_id is not None:
+            comment_input.parent_id = parent_id
         data = await self._client.execute_async(
             CREATE_COMMENT,
             dump_variables(CreateCommentVariables(input=comment_input)),

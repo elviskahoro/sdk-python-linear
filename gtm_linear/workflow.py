@@ -891,12 +891,22 @@ class LinearWorkflow:
     def delete_project(self, project_id: str) -> bool:
         return self._run(self.delete_project_async(project_id))
 
-    async def create_comment_async(self, issue_id: str, body: str) -> CommentFields:
-        return await self._mutations.create_comment(issue_id, body)
+    async def create_comment_async(
+        self,
+        issue_id: str,
+        body: str,
+        parent_id: str | None = None,
+    ) -> CommentFields:
+        return await self._mutations.create_comment(issue_id, body, parent_id)
 
     @_sync_doc(LinearMutations.create_comment)
-    def create_comment(self, issue_id: str, body: str) -> CommentFields:
-        return self._run(self.create_comment_async(issue_id, body))
+    def create_comment(
+        self,
+        issue_id: str,
+        body: str,
+        parent_id: str | None = None,
+    ) -> CommentFields:
+        return self._run(self.create_comment_async(issue_id, body, parent_id))
 
     async def update_comment_async(self, comment_id: str, body: str) -> CommentFields:
         return await self._mutations.update_comment(comment_id, body)
