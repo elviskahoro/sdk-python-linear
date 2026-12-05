@@ -3,12 +3,12 @@
 from __future__ import annotations
 
 import asyncio
-from collections.abc import AsyncIterator, Awaitable, Callable, Iterator
+from collections.abc import AsyncIterator, Awaitable, Callable, Iterator, Mapping
 from typing import TYPE_CHECKING, Any, Self, TypeVar
 
 from ._generated.ListIssues import PaginationOrderBy
 from .client import DEFAULT_TIMEOUT, LinearClient
-from .mutations import LinearMutations
+from .mutations import LinearMutations, StoragePut
 from .queries import LinearQueries
 
 if TYPE_CHECKING:
@@ -911,12 +911,16 @@ class LinearWorkflow:
         content_type: str,
         *,
         make_public: bool | None = None,
+        extra_headers: Mapping[str, str] | None = None,
+        put: StoragePut | None = None,
     ) -> str:
         return await self._mutations.upload_file(
             content,
             filename,
             content_type,
             make_public=make_public,
+            extra_headers=extra_headers,
+            put=put,
         )
 
     @_sync_doc(LinearMutations.upload_file)
@@ -927,6 +931,8 @@ class LinearWorkflow:
         content_type: str,
         *,
         make_public: bool | None = None,
+        extra_headers: Mapping[str, str] | None = None,
+        put: StoragePut | None = None,
     ) -> str:
         return self._run(
             self.upload_file_async(
@@ -934,6 +940,8 @@ class LinearWorkflow:
                 filename,
                 content_type,
                 make_public=make_public,
+                extra_headers=extra_headers,
+                put=put,
             ),
         )
 

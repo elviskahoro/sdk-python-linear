@@ -481,7 +481,7 @@ Pydantic validation errors.
 | `delete_comment(comment_id)` | `str` | `bool` (success flag) | Pydantic validation error for malformed response; `LinearAPIError` on transport failure |
 | `find_or_create_issue_label(team_id, name)` | `str`, `str` | `IssueLabel` (`id` and `name`) | Pydantic validation error for malformed response; `LinearAPIError` on API failure |
 | `create_attachment(input_)` | `AttachmentCreateInput` | `Attachment` (typed projection) | Pydantic validation error for malformed response; `LinearAPIError` on API failure |
-| `upload_file(content, filename, content_type, *, make_public=None)` | `bytes`, `str`, `str`, optional `bool` | `str` (permanent asset URL) | `ValueError` if Linear returns no upload details; `LinearAPIError` on API failure; `LinearStorageError` on storage failure |
+| `upload_file(content, filename, content_type, *, make_public=None, extra_headers=None, put=None)` | `bytes`, `str`, `str`, optional `bool`, optional header mapping, optional async `put(url, content, headers)` callable | `str` (permanent asset URL) | `ValueError` if Linear returns no upload details; `LinearAPIError` on API failure; `LinearStorageError` on storage failure |
 | `create_issue_relation(input_)` | `IssueRelationCreateInput` | `IssueRelation` (both issue identifiers included) | Pydantic validation error for malformed response; `LinearAPIError` on API failure |
 
 ### Mutation pitfalls
@@ -492,7 +492,7 @@ Pydantic validation errors.
 - `create_comment` returns a typed `Comment` with `createdAt` parsed as a timezone-aware `datetime` when Linear returns an ISO-8601 timestamp.
 - `find_or_create_issue_label(team_id, name)` matches case-insensitively across the team's labels and workspace-level labels and creates the label on the team when nothing matches; when a team label and a workspace label share the name, it returns whichever Linear lists first (the returned `id` and `name` cannot tell them apart).
 - `create_attachment` returns Linear's existing attachment when the same URL is already linked to that issue; Linear updates that attachment rather than creating a duplicate.
-- `upload_file` sends bytes to the third-party storage URL signed by Linear. It uses a separate client so the Linear API key is not sent to storage.
+- `upload_file` sends bytes to the third-party storage URL signed by Linear. It uses a separate client so the Linear API key is not sent to storage. Pass `extra_headers` to add PUT headers (e.g. `Cache-Control`) or `put` to replace the storage PUT with your own async callable (e.g. a test fake).
 - Generated attachment and relation inputs validate required IDs, URLs, and relation types before sending the request.
 
 ### Linking external work and relating issues
