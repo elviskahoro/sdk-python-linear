@@ -1117,3 +1117,49 @@ async def test_get_issue_state_and_labels_returns_none_when_missing() -> None:
             assert (
                 await LinearQueries(client).get_issue_state_and_labels("nope") is None
             )
+
+
+async def test_list_issue_details_page_selects_labels_attachments_timestamps() -> None:
+    node = {
+        **issue_payload("a"),
+        "createdAt": "2026-01-01T00:00:00.000Z",
+        "completedAt": "2026-01-02T00:00:00.000Z",
+        "canceledAt": None,
+        "archivedAt": None,
+        "labels": {
+            "nodes": [{"id": "l1", "name": "inbox"}],
+            "pageInfo": page_info_payload(has_next=False),
+        },
+        "attachments": {
+            "nodes": [{"id": "at1", "url": "https://example.com/x"}],
+            "pageInfo": page_info_payload(has_next=False),
+        },
+    }
+    with respx.mock:
+        route = respx.post(API_URL).mock(
+            return_value=httpx.Response(
+                200,
+                json={
+                    "data": {
+                        "issues": {
+                            "nodes": [node],
+                            "pageInfo": page_info_payload(has_next=False),
+                        },
+                    },
+                },
+            ),
+        )
+        async with LinearClient(api_key="key") as client:
+            page = await LinearQueries(client).list_issue_details_page(
+                {"team": {"id": {"eq": "team-1"}}},
+                order_by=PaginationOrderBy.updatedAt,
+            )
+
+    issue = page.nodes[0]
+    assert issue.labels.nodes[0].name == "inbox"
+    assert issue.attachments.nodes[0].url == "https://example.com/x"
+    assert issue.completed_at is not None
+    assert issue.canceled_at is None
+    body = json.loads(route.calls.last.request.content)
+    assert "ListIssueDetails" in body["query"]
+    assert body["variables"]["orderBy"] == "updatedAt"

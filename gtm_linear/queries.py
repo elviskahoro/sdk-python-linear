@@ -103,6 +103,13 @@ from ._generated.ListIssueRelations import (
     ListIssueRelationsResultIssueRelations,
     ListIssueRelationsVariables,
 )
+from ._generated.ListIssueDetails import (
+    DOCUMENT as LIST_ISSUE_DETAILS,
+    ListIssueDetailsResult,
+    ListIssueDetailsResultIssues,
+    ListIssueDetailsVariables,
+    PaginationOrderBy as DetailsOrderBy,
+)
 from ._generated.ListIssues import (
     DOCUMENT as LIST_ISSUES,
     ListIssuesResult,
@@ -129,6 +136,7 @@ from ._generated.fragments import (
     IssueContextAttachmentFields,
     IssueContextCommentFields,
     IssueContextRelationFields,
+    IssueDetailFields,
     IssueSearchResultFields,
     WorkflowStateFields,
 )
@@ -647,6 +655,74 @@ class LinearQueries:
             dump_variables(variables),
         )
         return ListIssuesResult.model_validate(data).issues
+
+    async def list_issue_details_page(
+        self,
+        filter: dict[str, Any] | None = None,  # noqa: A002
+        first: int = 50,
+        after: str | None = None,
+        order_by: PaginationOrderBy | None = None,
+        *,
+        include_archived: bool = False,
+    ) -> ListIssueDetailsResultIssues:
+        """List a page of issues with labels, attachments and lifecycle timestamps.
+
+        Like :meth:`list_issues_page`, but each node also carries ``labels``
+        (``id``, ``name``), ``attachments`` (``id``, ``url``), and
+        ``created_at`` / ``completed_at`` / ``canceled_at`` / ``archived_at``,
+        all in one request.
+
+        Args:
+            filter: A Linear ``IssueFilter`` as a plain ``dict[str, Any]``.
+            first: Page size.
+            after: Cursor from a previous page's ``page_info.end_cursor``.
+            order_by: Sort field.
+            include_archived: Whether to include archived issues.
+
+        Returns:
+            The page: ``.nodes`` and ``.page_info``.
+        """
+        variables = ListIssueDetailsVariables(
+            filter=filter,
+            first=first,
+            after=after,
+            include_archived=include_archived,
+        )
+        if order_by is not None:
+            variables.order_by = DetailsOrderBy(order_by.value)
+
+        data = await self._client.execute_async(
+            LIST_ISSUE_DETAILS,
+            dump_variables(variables),
+        )
+        return ListIssueDetailsResult.model_validate(data).issues
+
+    def iter_issue_details(
+        self,
+        filter: dict[str, Any] | None = None,  # noqa: A002
+        *,
+        page_size: int = 50,
+        limit: int | None = None,
+        order_by: PaginationOrderBy | None = None,
+        include_archived: bool = False,
+    ) -> AsyncIterator[IssueDetailFields]:
+        """Iterate issues with labels, attachments and lifecycle timestamps.
+
+        Same as :meth:`iter_issues`, but selects the extra fields described in
+        :meth:`list_issue_details_page` so no per-issue follow-up is needed.
+        """
+        validate_pagination_options(page_size, limit)
+
+        async def fetch(cursor: str | None) -> ListIssueDetailsResultIssues:
+            return await self.list_issue_details_page(
+                filter,
+                first=page_size,
+                after=cursor,
+                order_by=order_by,
+                include_archived=include_archived,
+            )
+
+        return paginate(fetch, limit=limit)
 
     async def list_workflow_states_page(
         self,

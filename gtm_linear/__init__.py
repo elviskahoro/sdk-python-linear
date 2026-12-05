@@ -28,6 +28,9 @@ from ._generated.ListIssueComments import (
 from ._generated.ListIssueInverseRelations import (
     ListIssueInverseRelationsResultIssueInverseRelations as IssueInverseRelationConnection,
 )
+from ._generated.ListIssueDetails import (
+    ListIssueDetailsResultIssues as IssueDetailConnection,
+)
 from ._generated.ListIssueRelations import (
     ListIssueRelationsResultIssueRelations as IssueRelationConnection,
 )
@@ -50,6 +53,7 @@ from ._generated.fragments import (
     IssueContextAttachmentFields as IssueContextAttachment,
     IssueContextCommentFields as IssueContextComment,
     IssueContextRelationFields as IssueContextRelation,
+    IssueDetailFields as IssueDetail,
     IssueFields as Issue,
     IssueLabelRefFields as IssueLabel,
     IssueRelationFields as IssueRelation,
@@ -86,9 +90,11 @@ __all__ = [
     "Comment",
     "CommentCreateInput",
     "Issue",
+    "IssueDetail",
     "IssueAttachmentConnection",
     "IssueCommentConnection",
     "IssueConnection",
+    "IssueDetailConnection",
     "IssueContextAttachment",
     "IssueContextComment",
     "IssueContextRelation",
