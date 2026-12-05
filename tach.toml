@@ -367,7 +367,7 @@ from = ['^gtm_linear[.]models$']
 expose = ["LinearModel", "dump_variables"]
 
 [[interfaces]]
-from = ['^gtm_linear[.]mutations$']
+expose = ["LinearMutations", "StoragePut"]
 expose = ["LinearMutations"]
 
 [[interfaces]]
