@@ -179,6 +179,7 @@ Importable from `gtm_linear`:
 | `LinearMutations` | class | Typed write helpers |
 | `LinearWorkflow` | class | Injected-key sync/async facade for CLI workflows |
 | `LinearAPIError` | exception | Raised on HTTP non-200 OR GraphQL `errors` field present |
+| `LinearStorageError` | exception | `LinearAPIError` subclass raised when a signed file upload to storage fails; carries `status_code` when a response was received |
 | `LinearPaginationError` | exception | Raised by `iter_*` when a connection stalls: several consecutive empty pages while `hasNextPage` stays true |
 | `LinearWorkflowStateLookupError` | exception | Raised when a state-type lookup finds zero or multiple matching workflow states |
 | `Issue` | model | Linear issue |
@@ -480,6 +481,7 @@ Pydantic validation errors.
 | `delete_comment(comment_id)` | `str` | `bool` (success flag) | Pydantic validation error for malformed response; `LinearAPIError` on transport failure |
 | `find_or_create_issue_label(team_id, name)` | `str`, `str` | `IssueLabel` (`id` and `name`) | Pydantic validation error for malformed response; `LinearAPIError` on API failure |
 | `create_attachment(input_)` | `AttachmentCreateInput` | `Attachment` (typed projection) | Pydantic validation error for malformed response; `LinearAPIError` on API failure |
+| `upload_file(content, filename, content_type, *, make_public=None)` | `bytes`, `str`, `str`, optional `bool` | `str` (permanent asset URL) | `ValueError` if Linear returns no upload details; `LinearAPIError` on API failure; `LinearStorageError` on storage failure |
 | `create_issue_relation(input_)` | `IssueRelationCreateInput` | `IssueRelation` (both issue identifiers included) | Pydantic validation error for malformed response; `LinearAPIError` on API failure |
 
 ### Mutation pitfalls
@@ -490,6 +492,7 @@ Pydantic validation errors.
 - `create_comment` returns a typed `Comment` with `createdAt` parsed as a timezone-aware `datetime` when Linear returns an ISO-8601 timestamp.
 - `find_or_create_issue_label(team_id, name)` matches case-insensitively across the team's labels and workspace-level labels and creates the label on the team when nothing matches; when a team label and a workspace label share the name, it returns whichever Linear lists first (the returned `id` and `name` cannot tell them apart).
 - `create_attachment` returns Linear's existing attachment when the same URL is already linked to that issue; Linear updates that attachment rather than creating a duplicate.
+- `upload_file` sends bytes to the third-party storage URL signed by Linear. It uses a separate client so the Linear API key is not sent to storage.
 - Generated attachment and relation inputs validate required IDs, URLs, and relation types before sending the request.
 
 ### Linking external work and relating issues

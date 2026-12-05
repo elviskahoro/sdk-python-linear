@@ -66,6 +66,7 @@ from .client import LinearClient
 from .exceptions import (
     LinearAPIError,
     LinearPaginationError,
+    LinearStorageError,
     LinearWorkflowStateLookupError,
 )
 from .models import LinearModel
@@ -110,6 +111,7 @@ __all__ = [
     "LinearMutations",
     "LinearPaginationError",
     "LinearQueries",
+    "LinearStorageError",
     "LinearWorkflow",
     "LinearWorkflowStateLookupError",
     "PageInfo",

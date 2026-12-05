@@ -21,6 +21,7 @@ from gtm_linear.exceptions import (
     LinearGraphQLError,
     LinearHTTPError,
     LinearResponseError,
+    LinearStorageError,
     looks_like_not_found,
 )
 
@@ -106,6 +107,7 @@ def test_all_api_error_subclasses_constructible_with_message_only() -> None:
         LinearGraphQLError,
         LinearHTTPError,
         LinearResponseError,
+        LinearStorageError,
     ):
         instance = cls("only a message")  # type: ignore[call-arg]
         assert isinstance(instance, cls)
@@ -114,6 +116,17 @@ def test_all_api_error_subclasses_constructible_with_message_only() -> None:
         # Reconstructing through the default ``__reduce__`` tuple must not raise.
         rebuilt = type(instance)(*instance.args)
         assert isinstance(rebuilt, cls)
+
+
+def test_storage_error_pickle_roundtrip_preserves_status_code() -> None:
+    error = LinearStorageError("File storage upload failed with HTTP status 403", 403)
+
+    restored = pickle.loads(pickle.dumps(error))  # nosec B301
+
+    assert isinstance(restored, LinearStorageError)
+    assert isinstance(restored, LinearAPIError)
+    assert restored.status_code == 403
+    assert restored.message == "File storage upload failed with HTTP status 403"
 
 
 @pytest.mark.parametrize(

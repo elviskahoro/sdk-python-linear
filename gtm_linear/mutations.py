@@ -134,6 +134,7 @@ from ._generated.UpdateIssueStateLabels import (
     UpdateIssueStateLabelsResult,
     UpdateIssueStateLabelsVariables,
 )
+from .exceptions import LinearStorageError
 from .models import dump_variables
 
 if TYPE_CHECKING:
@@ -635,7 +636,7 @@ class LinearMutations:
 
         Raises:
             ValueError: If Linear did not return upload details.
-            httpx.HTTPStatusError: If the storage PUT fails.
+            LinearStorageError: If the storage PUT fails.
         """
         variables = FileUploadVariables(
             content_type=content_type,
@@ -653,14 +654,26 @@ class LinearMutations:
             error_msg = f"Failed to upload {filename}: API returned no upload details"
             raise ValueError(error_msg)
         headers = {h.key: h.value for h in upload.headers}
-        headers.setdefault("Content-Type", content_type)
+        if not any(name.lower() == "content-type" for name in headers):
+            headers["Content-Type"] = content_type
         async with httpx.AsyncClient(timeout=self._client.timeout) as storage:
-            response = await storage.put(
-                upload.upload_url,
-                content=content,
-                headers=headers,
-            )
-            response.raise_for_status()
+            try:
+                response = await storage.put(
+                    upload.upload_url,
+                    content=content,
+                    headers=headers,
+                )
+                response.raise_for_status()
+            except httpx.HTTPError as exc:
+                status_code = (
+                    exc.response.status_code
+                    if isinstance(exc, httpx.HTTPStatusError)
+                    else None
+                )
+                message = "File storage upload failed"
+                if status_code is not None:
+                    message += f" with HTTP status {status_code}"
+                raise LinearStorageError(message, status_code=status_code) from exc
         return upload.asset_url
 
     async def create_issue_relation(
