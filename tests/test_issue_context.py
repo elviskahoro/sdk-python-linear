@@ -464,8 +464,8 @@ async def test_issue_comment_listing_exposes_parent_id() -> None:
                         "startCursor": None,
                         "endCursor": None,
                     },
-                }
-            }
-        }
+                },
+            },
+        },
     )
     assert result.issue.comments.nodes[0].parent.id == "c-1"
