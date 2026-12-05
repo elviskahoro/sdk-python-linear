@@ -19,6 +19,7 @@ if TYPE_CHECKING:
     from ._generated.CreateIssueRelation import IssueRelationCreateInput
     from ._generated.CreateProject import ProjectCreateInput
     from ._generated.ListIssueComments import ListIssueCommentsResultIssueComments
+    from ._generated.ListIssueDetails import ListIssueDetailsResultIssues
     from ._generated.ListIssueLabels import ListIssueLabelsResultIssueLabels
     from ._generated.ListIssues import ListIssuesResultIssues
     from ._generated.ListWorkflowStates import ListWorkflowStatesResultWorkflowStates
@@ -29,6 +30,7 @@ if TYPE_CHECKING:
         AttachmentFields,
         AttachmentLookupIssueFields,
         CommentFields,
+        IssueDetailFields,
         IssueFields,
         IssueLabelRefFields,
         IssueRelationFields,
@@ -651,6 +653,82 @@ class LinearWorkflow:
         teams.
         """
         async_iterator = self.iter_issues_async(
+            filter,
+            page_size=page_size,
+            limit=limit,
+            order_by=order_by,
+            include_archived=include_archived,
+        )
+        return iter(self._run(self._collect(async_iterator)))
+
+    async def list_issue_details_page_async(
+        self,
+        filter: dict[str, Any] | None = None,  # noqa: A002
+        first: int = 50,
+        after: str | None = None,
+        order_by: PaginationOrderBy | None = None,
+        *,
+        include_archived: bool = False,
+    ) -> ListIssueDetailsResultIssues:
+        return await self._queries.list_issue_details_page(
+            filter,
+            first,
+            after,
+            order_by,
+            include_archived=include_archived,
+        )
+
+    @_sync_doc(LinearQueries.list_issue_details_page)
+    def list_issue_details_page(
+        self,
+        filter: dict[str, Any] | None = None,  # noqa: A002
+        first: int = 50,
+        after: str | None = None,
+        order_by: PaginationOrderBy | None = None,
+        *,
+        include_archived: bool = False,
+    ) -> ListIssueDetailsResultIssues:
+        return self._run(
+            self.list_issue_details_page_async(
+                filter,
+                first,
+                after,
+                order_by,
+                include_archived=include_archived,
+            ),
+        )
+
+    def iter_issue_details_async(
+        self,
+        filter: dict[str, Any] | None = None,  # noqa: A002
+        *,
+        page_size: int = 50,
+        limit: int | None = None,
+        order_by: PaginationOrderBy | None = None,
+        include_archived: bool = False,
+    ) -> AsyncIterator[IssueDetailFields]:
+        return self._queries.iter_issue_details(
+            filter,
+            page_size=page_size,
+            limit=limit,
+            order_by=order_by,
+            include_archived=include_archived,
+        )
+
+    def iter_issue_details(
+        self,
+        filter: dict[str, Any] | None = None,  # noqa: A002
+        *,
+        page_size: int = 50,
+        limit: int | None = None,
+        order_by: PaginationOrderBy | None = None,
+        include_archived: bool = False,
+    ) -> Iterator[IssueDetailFields]:
+        """Sync wrapper that materializes every page before yielding.
+
+        See :meth:`iter_issues` for the materialization caveat.
+        """
+        async_iterator = self.iter_issue_details_async(
             filter,
             page_size=page_size,
             limit=limit,
