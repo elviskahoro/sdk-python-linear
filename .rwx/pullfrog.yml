@@ -42,8 +42,8 @@ base:
 
 defaults:
   runner:
-    cpus: 8
-    memory: 64gb
+    cpus: 4
+    memory: 32gb
 
 tasks:
   - key: code
