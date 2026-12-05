@@ -3186,6 +3186,7 @@ def _comment_node(n: int, body: str = "hello") -> dict[str, Any]:
         "createdAt": f"2025-01-0{n}T00:00:00Z",
         "user": {"id": "u-1", "name": "Ada", "email": "a@x.io", "active": True},
         "externalUser": None,
+        "parent": None,
     }
 
 

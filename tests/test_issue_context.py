@@ -26,6 +26,7 @@ def _comment(comment_id: str) -> dict[str, Any]:
         "createdAt": "2026-09-01T12:00:00Z",
         "user": user_payload(),
         "externalUser": None,
+        "parent": None,
     }
 
 
@@ -445,3 +446,26 @@ async def test_issue_comments_forward_server_side_body_filter() -> None:
 
     for call in route.calls:
         assert json.loads(call.request.content)["variables"]["filter"] == body_filter
+
+
+async def test_issue_comment_listing_exposes_parent_id() -> None:
+    from gtm_linear._generated.ListIssueComments import ListIssueCommentsResult
+
+    node = _comment("c-2")
+    node["parent"] = {"id": "c-1"}
+    result = ListIssueCommentsResult.model_validate(
+        {
+            "issue": {
+                "comments": {
+                    "nodes": [node],
+                    "pageInfo": {
+                        "hasNextPage": False,
+                        "hasPreviousPage": False,
+                        "startCursor": None,
+                        "endCursor": None,
+                    },
+                }
+            }
+        }
+    )
+    assert result.issue.comments.nodes[0].parent.id == "c-1"
