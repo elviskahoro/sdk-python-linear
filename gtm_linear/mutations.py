@@ -295,7 +295,7 @@ class LinearMutations:
         return DeleteIssueResult.model_validate(data).issue_delete.success
 
     async def archive_issue(self, issue_id: str) -> bool:
-        """Archive an issue (recoverable, unlike ``delete_issue``).
+        """Archive an issue without going through the trash/30-day delete path.
 
         Args:
             issue_id: The ID of the issue to archive.
