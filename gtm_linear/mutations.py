@@ -14,6 +14,7 @@ accepts rather than a hand-picked subset. Variables are serialized with
 
 from __future__ import annotations
 
+from collections.abc import Awaitable, Callable, Mapping
 from typing import TYPE_CHECKING
 
 import httpx2 as httpx
@@ -148,6 +149,9 @@ if TYPE_CHECKING:
         ProjectFields,
     )
     from .client import LinearClient
+
+StoragePut = Callable[[str, bytes, dict[str, str]], Awaitable[None]]
+"""Async storage PUT: ``put(url, content, headers)``; raise on failure."""
 
 
 class LinearMutations:
@@ -626,6 +630,8 @@ class LinearMutations:
         content_type: str,
         *,
         make_public: bool | None = None,
+        extra_headers: Mapping[str, str] | None = None,
+        put: StoragePut | None = None,
     ) -> str:
         """Upload a file to Linear storage and return its permanent asset URL.
 
@@ -638,6 +644,13 @@ class LinearMutations:
             filename: Filename Linear should record.
             content_type: MIME type of the file.
             make_public: Whether the asset should be publicly accessible.
+            extra_headers: Additional headers for the storage PUT, such as
+                ``Cache-Control``. They replace same-named (case-insensitive)
+                headers Linear signed, so avoid overriding signed ones.
+            put: Optional async callable ``put(url, content, headers)`` that
+                performs the storage PUT instead of the built-in HTTP client,
+                so callers can inject a fake or custom transport. It should
+                raise on failure; its exceptions propagate unchanged.
 
         Returns:
             The asset URL, usable in markdown or as an attachment URL.
@@ -664,6 +677,13 @@ class LinearMutations:
         headers = {h.key: h.value for h in upload.headers}
         if not any(name.lower() == "content-type" for name in headers):
             headers["Content-Type"] = content_type
+        for name, value in (extra_headers or {}).items():
+            for existing in [k for k in headers if k.lower() == name.lower()]:
+                del headers[existing]
+            headers[name] = value
+        if put is not None:
+            await put(upload.upload_url, content, headers)
+            return upload.asset_url
         async with httpx.AsyncClient(timeout=self._client.timeout) as storage:
             try:
                 response = await storage.put(

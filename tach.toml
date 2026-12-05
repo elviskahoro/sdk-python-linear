@@ -368,7 +368,7 @@ expose = ["LinearModel", "dump_variables"]
 
 [[interfaces]]
 from = ['^gtm_linear[.]mutations$']
-expose = ["LinearMutations"]
+expose = ["LinearMutations", "StoragePut"]
 
 [[interfaces]]
 from = ['^gtm_linear[.]pagination$']

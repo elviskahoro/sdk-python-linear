@@ -4,6 +4,7 @@ from gtm_linear.models import LinearModel
 from .fragments import (
     IssueContextCommentFields,
     IssueContextCommentFieldsExternalUser,
+    IssueContextCommentFieldsParent,
     PageInfoFields,
     UserFields,
 )
@@ -60,6 +61,9 @@ fragment IssueContextCommentFields on Comment {
     displayName
     name
     email
+  }
+  parent {
+    id
   }
 }
 

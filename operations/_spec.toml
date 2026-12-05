@@ -44,6 +44,7 @@ fields = ["id", "body", "url", "createdAt"]
 [fragments.IssueContextCommentFields.expand]
 user = "UserFields"
 externalUser = ["id", "displayName", "name", "email"]
+parent = ["id"]
 
 [fragments.CommentWithIssueFields]
 on = "Comment"
@@ -105,6 +106,31 @@ fields = ["id", "identifier", "title", "description", "url", "priority"]
 state = ["id", "name", "type"]
 assignee = "UserFields"
 project = ["id", "name"]
+
+[fragments.AttachmentRefFields]
+on = "Attachment"
+fields = ["id", "url"]
+
+[fragments.IssueDetailFields]
+on = "Issue"
+fields = [
+  "id",
+  "identifier",
+  "title",
+  "description",
+  "url",
+  "priority",
+  "createdAt",
+  "completedAt",
+  "canceledAt",
+  "archivedAt",
+]
+[fragments.IssueDetailFields.expand]
+state = ["id", "name", "type"]
+assignee = "UserFields"
+project = ["id", "name"]
+labels = "IssueLabelRefFields"
+attachments = "AttachmentRefFields"
 
 [fragments.IssueStateLabelsFields]
 on = "Issue"
@@ -195,6 +221,13 @@ fragment = "UserFields"
 kind = "query"
 root = "issues"
 fragment = "IssueFields"
+variables = { filter = "IssueFilter", first = "Int!", after = "String", orderBy = "PaginationOrderBy", includeArchived = "Boolean!" }
+arguments = { filter = "$filter", first = "$first", after = "$after", orderBy = "$orderBy", includeArchived = "$includeArchived" }
+
+[operations.ListIssueDetails]
+kind = "query"
+root = "issues"
+fragment = "IssueDetailFields"
 variables = { filter = "IssueFilter", first = "Int!", after = "String", orderBy = "PaginationOrderBy", includeArchived = "Boolean!" }
 arguments = { filter = "$filter", first = "$first", after = "$after", orderBy = "$orderBy", includeArchived = "$includeArchived" }
 

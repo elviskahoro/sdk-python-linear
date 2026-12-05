@@ -19,6 +19,7 @@ def _comment(comment_id: str) -> dict[str, Any]:
         "createdAt": "2026-09-01T12:00:00Z",
         "user": user_payload(),
         "externalUser": None,
+        "parent": None,
     }
 
 

@@ -427,6 +427,13 @@ class IssueContextCommentFieldsExternalUser(LinearModel):
     """The external user's email address."""
 
 
+class IssueContextCommentFieldsParent(LinearModel):
+    """A comment associated with an issue, project update, initiative update, document content, post, project, or initiative. Comments support rich text (ProseMirror), emoji reactions, and threaded replies via parentId. Comments can be created by workspace users or by external users through integrations (e.g., Slack, Intercom). Each comment belongs to exactly one parent entity."""
+
+    id: str
+    """The unique identifier of the entity."""
+
+
 class IssueContextCommentFields(LinearModel):
     """GraphQL type: Comment."""
 
@@ -442,6 +449,80 @@ class IssueContextCommentFields(LinearModel):
     """The user who wrote the comment. Null for comments created by integrations or bots without a user association."""
     external_user: Optional[IssueContextCommentFieldsExternalUser]
     """The external user who wrote the comment, when the comment was created through an integration such as Slack or Intercom. Null for comments created by workspace users."""
+    parent: Optional[IssueContextCommentFieldsParent]
+    """The parent comment under which the current comment is nested. Null for top-level comments that are not replies."""
+
+
+class AttachmentRefFields(LinearModel):
+    """GraphQL type: Attachment."""
+
+    id: str
+    """The unique identifier of the entity."""
+    url: str
+    """The URL of the external resource this attachment links to. Also serves as a unique identifier for the attachment within an issue; no two attachments on the same issue can share the same URL."""
+
+
+class IssueDetailFieldsState(LinearModel):
+    """A state in a team's workflow, representing an issue status such as Triage, Backlog, Todo, In Progress, In Review, Done, or Canceled. Each team has its own set of workflow states that define the progression of issues through the team's process. Workflow states have a type that categorizes them (triage, backlog, unstarted, started, completed, canceled), a position that determines their display order, and a color for visual identification. States can be inherited from parent teams to sub-teams."""
+
+    id: str
+    """The unique identifier of the entity."""
+    name: str
+    """The state's human-readable name (e.g., 'In Progress', 'Done', 'Backlog')."""
+    type: str
+    """The type of the state. One of \"triage\", \"backlog\", \"unstarted\", \"started\", \"completed\", \"canceled\", \"duplicate\"."""
+
+
+class IssueDetailFieldsProject(LinearModel):
+    """A project is a collection of issues working toward a shared goal. Projects have start and target dates, milestones, status tracking, and progress metrics. They can span multiple teams and be grouped under initiatives."""
+
+    id: str
+    """The unique identifier of the entity."""
+    name: str
+    """The name of the project."""
+
+
+class IssueDetailFieldsLabels(LinearModel):
+    nodes: list[IssueLabelRefFields]
+
+
+class IssueDetailFieldsAttachments(LinearModel):
+    nodes: list[AttachmentRefFields]
+
+
+class IssueDetailFields(LinearModel):
+    """GraphQL type: Issue."""
+
+    id: str
+    """The unique identifier of the entity."""
+    identifier: str
+    """Issue's human readable identifier (e.g. ENG-123)."""
+    title: str
+    """The issue's title. This is the primary human-readable summary of the work item."""
+    description: Optional[str]
+    """The issue's description in markdown format."""
+    url: str
+    """Issue URL."""
+    priority: float
+    """The priority of the issue. 0 = No priority, 1 = Urgent, 2 = High, 3 = Medium, 4 = Low."""
+    created_at: datetime
+    """The time at which the entity was created."""
+    completed_at: Optional[datetime]
+    """The time at which the issue was moved into completed state."""
+    canceled_at: Optional[datetime]
+    """The time at which the issue was moved into canceled state."""
+    archived_at: Optional[datetime]
+    """The time at which the entity was archived. Null if the entity has not been archived."""
+    state: IssueDetailFieldsState
+    """The workflow state (issue status) that the issue is currently in. Workflow states represent the issue's progress through the team's workflow, such as Triage, Todo, In Progress, Done, or Canceled."""
+    assignee: Optional[UserFields]
+    """The user to whom the issue is assigned. Null if the issue is unassigned."""
+    project: Optional[IssueDetailFieldsProject]
+    """The project that the issue is associated with. Null if the issue is not part of any project."""
+    labels: IssueDetailFieldsLabels
+    """Labels associated with this issue."""
+    attachments: IssueDetailFieldsAttachments
+    """Attachments associated with the issue."""
 
 
 class IssueContextRelationFieldsIssue(LinearModel):

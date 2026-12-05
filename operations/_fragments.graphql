@@ -48,6 +48,9 @@ fragment IssueContextCommentFields on Comment {
     name
     email
   }
+  parent {
+    id
+  }
 }
 
 fragment CommentWithIssueFields on Comment {
@@ -170,6 +173,36 @@ fragment IssueFields on Issue {
     id
     name
   }
+}
+
+fragment AttachmentRefFields on Attachment {
+  id
+  url
+}
+
+fragment IssueDetailFields on Issue {
+  id
+  identifier
+  title
+  description
+  url
+  priority
+  createdAt
+  completedAt
+  canceledAt
+  archivedAt
+  state {
+    id
+    name
+    type
+  }
+  assignee { ...UserFields }
+  project {
+    id
+    name
+  }
+  labels { nodes { ...IssueLabelRefFields } }
+  attachments { nodes { ...AttachmentRefFields } }
 }
 
 fragment IssueStateLabelsFields on Issue {

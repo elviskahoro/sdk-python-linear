@@ -1031,6 +1031,57 @@ async def test_upload_file_raises_when_no_upload_details() -> None:
                 await LinearMutations(client).upload_file(b"x", "x.txt", "text/plain")
 
 
+async def test_upload_file_injected_put_and_extra_headers() -> None:
+    upload_url = "https://storage.example.com/signed"
+    calls: list[tuple[str, bytes, dict[str, str]]] = []
+
+    async def fake_put(url: str, content: bytes, headers: dict[str, str]) -> None:
+        calls.append((url, content, headers))
+
+    with respx.mock:
+        respx.post(API_URL).mock(
+            return_value=httpx.Response(
+                200,
+                json={
+                    "data": {
+                        "fileUpload": {
+                            "success": True,
+                            "uploadFile": {
+                                "assetUrl": "https://uploads.linear.app/a/b.png",
+                                "contentType": "image/png",
+                                "filename": "b.png",
+                                "size": 3,
+                                "uploadUrl": upload_url,
+                                "headers": [{"key": "x-amz-acl", "value": "private"}],
+                            },
+                        },
+                    },
+                },
+            ),
+        )
+        async with LinearClient(api_key="key") as client:
+            url = await LinearMutations(client).upload_file(
+                b"abc",
+                "b.png",
+                "image/png",
+                extra_headers={"Cache-Control": "public, max-age=31536000"},
+                put=fake_put,
+            )
+
+    assert url == "https://uploads.linear.app/a/b.png"
+    assert calls == [
+        (
+            upload_url,
+            b"abc",
+            {
+                "x-amz-acl": "private",
+                "Content-Type": "image/png",
+                "Cache-Control": "public, max-age=31536000",
+            },
+        ),
+    ]
+
+
 async def test_create_comment_reply_sends_parent_id() -> None:
     with respx.mock:
         route = respx.post(API_URL).mock(
