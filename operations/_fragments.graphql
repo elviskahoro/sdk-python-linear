@@ -48,6 +48,9 @@ fragment IssueContextCommentFields on Comment {
     name
     email
   }
+  parent {
+    id
+  }
 }
 
 fragment CommentWithIssueFields on Comment {

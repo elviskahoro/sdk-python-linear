@@ -427,6 +427,13 @@ class IssueContextCommentFieldsExternalUser(LinearModel):
     """The external user's email address."""
 
 
+class IssueContextCommentFieldsParent(LinearModel):
+    """A comment associated with an issue, project update, initiative update, document content, post, project, or initiative. Comments support rich text (ProseMirror), emoji reactions, and threaded replies via parentId. Comments can be created by workspace users or by external users through integrations (e.g., Slack, Intercom). Each comment belongs to exactly one parent entity."""
+
+    id: str
+    """The unique identifier of the entity."""
+
+
 class IssueContextCommentFields(LinearModel):
     """GraphQL type: Comment."""
 
@@ -442,6 +449,8 @@ class IssueContextCommentFields(LinearModel):
     """The user who wrote the comment. Null for comments created by integrations or bots without a user association."""
     external_user: Optional[IssueContextCommentFieldsExternalUser]
     """The external user who wrote the comment, when the comment was created through an integration such as Slack or Intercom. Null for comments created by workspace users."""
+    parent: Optional[IssueContextCommentFieldsParent]
+    """The parent comment under which the current comment is nested. Null for top-level comments that are not replies."""
 
 
 class AttachmentRefFields(LinearModel):

@@ -44,6 +44,7 @@ fields = ["id", "body", "url", "createdAt"]
 [fragments.IssueContextCommentFields.expand]
 user = "UserFields"
 externalUser = ["id", "displayName", "name", "email"]
+parent = ["id"]
 
 [fragments.CommentWithIssueFields]
 on = "Comment"
