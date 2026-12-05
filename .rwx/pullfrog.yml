@@ -57,6 +57,9 @@ tasks:
   - key: pullfrog
     use: code
     call: elviskahoro/pullfrog 2.0.1
+    runner:
+      cpus: 8
+      memory: 64gb
     with:
       repository: elviskahoro/sdk-python-linear
       pr: ${{ init.pr }}
