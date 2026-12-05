@@ -25,11 +25,11 @@ from ._generated.ListIssueAttachments import (
 from ._generated.ListIssueComments import (
     ListIssueCommentsResultIssueComments as IssueCommentConnection,
 )
-from ._generated.ListIssueInverseRelations import (
-    ListIssueInverseRelationsResultIssueInverseRelations as IssueInverseRelationConnection,
-)
 from ._generated.ListIssueDetails import (
     ListIssueDetailsResultIssues as IssueDetailConnection,
+)
+from ._generated.ListIssueInverseRelations import (
+    ListIssueInverseRelationsResultIssueInverseRelations as IssueInverseRelationConnection,
 )
 from ._generated.ListIssueRelations import (
     ListIssueRelationsResultIssueRelations as IssueRelationConnection,

@@ -84,6 +84,13 @@ from ._generated.ListIssueComments import (
     ListIssueCommentsResultIssueComments,
     ListIssueCommentsVariables,
 )
+from ._generated.ListIssueDetails import (
+    DOCUMENT as LIST_ISSUE_DETAILS,
+    ListIssueDetailsResult,
+    ListIssueDetailsResultIssues,
+    ListIssueDetailsVariables,
+    PaginationOrderBy as DetailsOrderBy,
+)
 from ._generated.ListIssueInverseRelations import (
     DOCUMENT as LIST_ISSUE_INVERSE_RELATIONS,
     ListIssueInverseRelationsResult,
@@ -102,13 +109,6 @@ from ._generated.ListIssueRelations import (
     ListIssueRelationsResult,
     ListIssueRelationsResultIssueRelations,
     ListIssueRelationsVariables,
-)
-from ._generated.ListIssueDetails import (
-    DOCUMENT as LIST_ISSUE_DETAILS,
-    ListIssueDetailsResult,
-    ListIssueDetailsResultIssues,
-    ListIssueDetailsVariables,
-    PaginationOrderBy as DetailsOrderBy,
 )
 from ._generated.ListIssues import (
     DOCUMENT as LIST_ISSUES,

@@ -19,8 +19,8 @@ if TYPE_CHECKING:
     from ._generated.CreateIssueRelation import IssueRelationCreateInput
     from ._generated.CreateProject import ProjectCreateInput
     from ._generated.ListIssueComments import ListIssueCommentsResultIssueComments
-    from ._generated.ListIssueLabels import ListIssueLabelsResultIssueLabels
     from ._generated.ListIssueDetails import ListIssueDetailsResultIssues
+    from ._generated.ListIssueLabels import ListIssueLabelsResultIssueLabels
     from ._generated.ListIssues import ListIssuesResultIssues
     from ._generated.ListWorkflowStates import ListWorkflowStatesResultWorkflowStates
     from ._generated.SearchIssues import SearchIssuesResultSearchIssues
