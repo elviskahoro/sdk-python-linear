@@ -442,7 +442,12 @@ async def test_issue_comments_forward_server_side_body_filter() -> None:
         async with LinearClient(api_key="key") as client:
             queries = LinearQueries(client)
             await queries.list_issue_comments_page("ENG-123", filter=body_filter)
-            [c async for c in queries.iter_issue_comments("ENG-123", filter=body_filter)]
+            [
+                c
+                async for c in queries.iter_issue_comments(
+                    "ENG-123", filter=body_filter
+                )
+            ]
 
     for call in route.calls:
         assert json.loads(call.request.content)["variables"]["filter"] == body_filter

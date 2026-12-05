@@ -72,6 +72,12 @@ from ._generated.ListCommentChildren import (
     ListCommentChildrenResultCommentChildren,
     ListCommentChildrenVariables,
 )
+from ._generated.ListComments import (
+    DOCUMENT as LIST_COMMENTS,
+    ListCommentsResult,
+    ListCommentsResultComments,
+    ListCommentsVariables,
+)
 from ._generated.ListIssueAttachments import (
     DOCUMENT as LIST_ISSUE_ATTACHMENTS,
     ListIssueAttachmentsResult,
@@ -109,12 +115,6 @@ from ._generated.ListIssueRelations import (
     ListIssueRelationsResult,
     ListIssueRelationsResultIssueRelations,
     ListIssueRelationsVariables,
-)
-from ._generated.ListComments import (
-    DOCUMENT as LIST_COMMENTS,
-    ListCommentsResult,
-    ListCommentsResultComments,
-    ListCommentsVariables,
 )
 from ._generated.ListIssues import (
     DOCUMENT as LIST_ISSUES,
