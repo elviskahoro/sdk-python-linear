@@ -42,7 +42,7 @@ base:
 
 defaults:
   runner:
-    memory: 16gb
+    memory: 64gb
 
 tasks:
   - key: code
