@@ -296,7 +296,11 @@ async def test_async_upload_file_delegates(monkeypatch: Any) -> None:
         content_type: str,
         *,
         make_public: bool | None = None,
+        extra_headers: object = None,
+        put: object = None,
     ) -> str:
+        assert extra_headers == {"X": "y"}
+        assert put is None
         calls.append((content, filename, content_type, make_public))
         return "asset-url"
 
@@ -308,6 +312,7 @@ async def test_async_upload_file_delegates(monkeypatch: Any) -> None:
                 "b.png",
                 "image/png",
                 make_public=True,
+                extra_headers={"X": "y"},
             )
             == "asset-url"
         )
@@ -462,7 +467,11 @@ def test_sync_upload_file_delegates(monkeypatch: Any) -> None:
         content_type: str,
         *,
         make_public: bool | None = None,
+        extra_headers: object = None,
+        put: object = None,
     ) -> str:
+        assert extra_headers == {"X": "y"}
+        assert put is None
         calls.append((content, filename, content_type, make_public))
         return "asset-url"
 
@@ -475,6 +484,7 @@ def test_sync_upload_file_delegates(monkeypatch: Any) -> None:
             "b.png",
             "image/png",
             make_public=True,
+            extra_headers={"X": "y"},
         )
         == "asset-url"
     )
