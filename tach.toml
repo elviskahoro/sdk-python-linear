@@ -303,6 +303,10 @@ expose = [
 ]
 
 [[interfaces]]
+from = ['^gtm_linear[.]_generated[.]ListComments$']
+expose = ["DOCUMENT", "ListCommentsResult", "ListCommentsResultComments"]
+
+[[interfaces]]
 from = ['^gtm_linear[.]_generated[.]ListIssues$']
 expose = [
   "DOCUMENT",

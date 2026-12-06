@@ -18,6 +18,7 @@ if TYPE_CHECKING:
     from ._generated.CreateIssue import IssueCreateInput
     from ._generated.CreateIssueRelation import IssueRelationCreateInput
     from ._generated.CreateProject import ProjectCreateInput
+    from ._generated.ListComments import ListCommentsResultComments
     from ._generated.ListIssueComments import ListIssueCommentsResultIssueComments
     from ._generated.ListIssueDetails import ListIssueDetailsResultIssues
     from ._generated.ListIssueLabels import ListIssueLabelsResultIssueLabels
@@ -30,6 +31,7 @@ if TYPE_CHECKING:
         AttachmentFields,
         AttachmentLookupIssueFields,
         CommentFields,
+        CommentWithIssueFields,
         IssueDetailFields,
         IssueFields,
         IssueLabelRefFields,
@@ -509,6 +511,71 @@ class LinearWorkflow:
             order_by,
             include_archived=include_archived,
         )
+
+    async def list_comments_page_async(
+        self,
+        filter: dict[str, Any] | None = None,  # noqa: A002
+        first: int = 50,
+        after: str | None = None,
+        *,
+        include_archived: bool = False,
+    ) -> ListCommentsResultComments:
+        return await self._queries.list_comments_page(
+            filter,
+            first,
+            after,
+            include_archived=include_archived,
+        )
+
+    @_sync_doc(LinearQueries.list_comments_page)
+    def list_comments_page(
+        self,
+        filter: dict[str, Any] | None = None,  # noqa: A002
+        first: int = 50,
+        after: str | None = None,
+        *,
+        include_archived: bool = False,
+    ) -> ListCommentsResultComments:
+        return self._run(
+            self.list_comments_page_async(
+                filter,
+                first,
+                after,
+                include_archived=include_archived,
+            ),
+        )
+
+    def iter_comments_async(
+        self,
+        filter: dict[str, Any] | None = None,  # noqa: A002
+        *,
+        page_size: int = 50,
+        limit: int | None = None,
+        include_archived: bool = False,
+    ) -> AsyncIterator[CommentWithIssueFields]:
+        return self._queries.iter_comments(
+            filter,
+            page_size=page_size,
+            limit=limit,
+            include_archived=include_archived,
+        )
+
+    def iter_comments(
+        self,
+        filter: dict[str, Any] | None = None,  # noqa: A002
+        *,
+        page_size: int = 50,
+        limit: int | None = None,
+        include_archived: bool = False,
+    ) -> Iterator[CommentWithIssueFields]:
+        """Sync wrapper that materializes every page before yielding."""
+        async_iterator = self.iter_comments_async(
+            filter,
+            page_size=page_size,
+            limit=limit,
+            include_archived=include_archived,
+        )
+        return iter(self._run(self._collect(async_iterator)))
 
     async def list_issue_comments_page_async(
         self,
