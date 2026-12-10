@@ -1450,6 +1450,7 @@ def _update_label_values(
     labels: list[str] | None,
     *,
     clear_labels: bool,
+    remove_labels: list[str] | None = None,
     issue_team: tuple[str, str] | None = None,
 ) -> tuple[dict[str, Any], list[str]]:
     """Build label update fields (add-only, or clear all) plus display names.
@@ -1461,13 +1462,26 @@ def _update_label_values(
     """
     if clear_labels:
         return {"label_ids": []}, []
-    if not labels:
+    if not labels and not remove_labels:
         return {}, []
     team_id, team_key = (
         issue_team if issue_team is not None else _issue_team(linear, issue_id)
     )
-    ids, names = _resolve_labels(linear, team_id, team_key, labels, "--label")
-    return {"added_label_ids": ids}, names
+    values: dict[str, Any] = {}
+    names: list[str] = []
+    if labels:
+        ids, names = _resolve_labels(linear, team_id, team_key, labels, "--label")
+        values["added_label_ids"] = ids
+    if remove_labels:
+        removed, _ = _resolve_labels(
+            linear,
+            team_id,
+            team_key,
+            remove_labels,
+            "--remove-label",
+        )
+        values["removed_label_ids"] = removed
+    return values, names
 
 
 def _normalize_issue_identifier(identifier: str) -> str:
@@ -1932,6 +1946,7 @@ class _UpdateFields:
     clear_project: bool
     clear_state: bool
     clear_labels: bool
+    remove_labels: list[str] | None = None
 
 
 def _collect_targets(identifiers: list[str] | None, ids_file: str | None) -> list[str]:
@@ -1977,7 +1992,7 @@ def _build_update(
     # The state and label branches both need the issue's team; fetch it
     # once so `--state X --label Y` costs one lookup, not two.
     issue_team: tuple[str, str] | None = None
-    if fields.state is not None or fields.labels:
+    if fields.state is not None or fields.labels or fields.remove_labels:
         issue_team = _issue_team(linear, resolved.id)
         if fields.state is not None:
             state_id = _resolve_workflow_state(
@@ -1992,6 +2007,7 @@ def _build_update(
         resolved.id,
         fields.labels,
         clear_labels=fields.clear_labels,
+        remove_labels=fields.remove_labels,
         issue_team=issue_team,
     )
     for name, value, clear in (
@@ -2221,6 +2237,13 @@ def update(
         list[str] | None,
         typer.Option("--label", help="Add a label by name or UUID (repeatable)."),
     ] = None,
+    remove_labels: Annotated[
+        list[str] | None,
+        typer.Option(
+            "--remove-label",
+            help="Remove one label by name or UUID, keeping the rest (repeatable).",
+        ),
+    ] = None,
     clear_labels: Annotated[
         bool,
         typer.Option("--clear-labels", help="Remove all labels."),
@@ -2252,6 +2275,7 @@ def update(
             ("--state", state, clear_state, "--clear-state"),
             ("--project", project, clear_project, "--clear-project"),
             ("--label", labels, clear_labels, "--clear-labels"),
+            ("--remove-label", remove_labels, clear_labels, "--clear-labels"),
         ),
     )
     assignee = _friendly_or_id(assignee, assignee_id, "--assignee", "--assignee-id")
@@ -2267,6 +2291,7 @@ def update(
         ("--state", state, False, ""),
         ("--project", project, False, ""),
         ("--label", labels, clear_labels, "--clear-labels"),
+        ("--remove-label", remove_labels, False, ""),
     )
     _reject_clear_conflicts(pairs)
 
@@ -2289,6 +2314,7 @@ def update(
         clear_project=clear_project,
         clear_state=clear_state,
         clear_labels=clear_labels,
+        remove_labels=remove_labels,
     )
     if len(targets) > 1:
         _update_many(targets, fields, apply=apply, as_json=as_json)
