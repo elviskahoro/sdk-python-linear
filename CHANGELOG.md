@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- `get_project_by_name` takes an optional `team_id` to scope the match to a team (#335).
+
 ## [0.13.0] - 2026-12-10
 
 ## [0.12.0] - 2026-12-05

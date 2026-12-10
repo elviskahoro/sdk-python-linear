@@ -936,6 +936,28 @@ async def test_get_project_by_name() -> None:
     assert body["variables"]["filter"] == {"name": {"eqIgnoreCase": "roadmap"}}
 
 
+async def test_get_project_by_name_scopes_to_team() -> None:
+    with respx.mock:
+        route = respx.post(API_URL).mock(
+            return_value=httpx.Response(
+                200,
+                json={"data": {"projects": {"nodes": []}}},
+            ),
+        )
+        async with LinearClient(api_key="key") as client:
+            project = await LinearQueries(client).get_project_by_name(
+                "roadmap",
+                team_id="t1",
+            )
+
+    assert project is None
+    body = json.loads(route.calls.last.request.content)
+    assert body["variables"]["filter"] == {
+        "name": {"eqIgnoreCase": "roadmap"},
+        "accessibleTeams": {"id": {"eq": "t1"}},
+    }
+
+
 async def test_find_user_ors_name_display_name_and_email() -> None:
     with respx.mock:
         route = respx.post(API_URL).mock(
