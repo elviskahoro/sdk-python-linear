@@ -870,6 +870,7 @@ def _attachment_issue(url: str, *, other: bool = False) -> dict[str, object]:
         {
             "id": "a1",
             "title": "t",
+            "subtitle": None,
             "url": url,
             "source": None,
             "sourceType": None,

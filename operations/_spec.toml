@@ -57,7 +57,7 @@ parent = ["id"]
 
 [fragments.IssueContextAttachmentFields]
 on = "Attachment"
-fields = ["id", "title", "url", "source", "sourceType", "metadata", "createdAt"]
+fields = ["id", "title", "subtitle", "url", "source", "sourceType", "metadata", "createdAt"]
 
 [fragments.IssueContextRelationFields]
 on = "IssueRelation"

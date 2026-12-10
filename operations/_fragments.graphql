@@ -80,6 +80,7 @@ fragment CommentWithIssueFields on Comment {
 fragment IssueContextAttachmentFields on Attachment {
   id
   title
+  subtitle
   url
   source
   sourceType
