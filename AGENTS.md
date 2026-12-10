@@ -89,9 +89,10 @@ rwx sandbox reset                                                   # discard sa
 
 Other sandbox commands: `rwx sandbox start --wait`, `push`, `list`, `stop`.
 Full-pipeline runs: `rwx run .rwx/tests.yml --wait`. Docs:
-https://www.rwx.com/docs/sandboxes. Skill: `rwx skill status|update`
-(`.agents/skills/rwx/SKILL.md` carries repo-local additions; `update` skips it
-when modified, and `--force` overwrites, so re-apply the additions after).
+https://www.rwx.com/docs/sandboxes. Skill: `rwx skill status|update`.
+**Never edit `.agents/skills/rwx/SKILL.md`**: the RWX CLI maintains it, and
+local edits make `rwx skill update` skip it. Put repo-specific RWX guidance in
+this file (see "RWX CLI" below).
 
 CI core logic (pytest, generated-code checks, lean-install) lives in `ci/`
 (Dagger SDK program; `ci/run.sh <test|lean-install|all>`, see
@@ -107,7 +108,86 @@ CI runs on RWX (`.rwx/`). Auth uses per-org tokens injected as
 command (`RWX_ACCESS_TOKEN="$RWX_ACCESS_TOKEN_ELVISKAHORO" rwx whoami`), never
 printed. `rwx run .rwx/<file>.yml --wait` runs a pipeline against the working
 tree without committing; `rwx results`/`rwx logs` read output; `rwx lint`
-validates configs. Full guide: `.agents/skills/rwx/SKILL.md`.
+validates configs. Generic RWX guide: `.agents/skills/rwx/SKILL.md` (CLI-managed,
+do not edit). Repo-specific details follow.
+
+### CI pipelines (`.rwx/`)
+
+| File | Trigger | Purpose |
+| --- | --- | --- |
+| `tests.yml` | github push (main), pull_request, weekly cron, cli | pytest through Captain, codegen checks |
+| `lint.yml` | github pull_request, push (main), cli | Trunk lint |
+| `integration-tests.yml` | github push (main), pull_request (owner-authored PRs), weekly cron, cli | live-API tests (`-m network`), needs vault key |
+| `publish.yml` | github push (tags `v*`), cli | release build |
+| `dagger-ref-drift.yml` | cron (weekly), cli, dispatch | Dagger ref drift check |
+| `roborev.yml` | `cli` only | advisory roborev review of the branch vs `origin/main`; needs `FIREWORKS_API_KEY` (default vault) |
+| `pyright.yml`, `pyrefly.yml` | `cli` only | on-demand type checks, never run on PRs |
+
+### Auth: one injected token per RWX organization
+
+List token names (never values):
+
+    env | grep -E '^RW[XC]_ACCESS_TOKEN_' | cut -d= -f1
+
+Names look like `RWX_ACCESS_TOKEN_<ORG>` (prefix may be `RWC_`); `<ORG>` is the
+uppercased org. The CLI reads only `RWX_ACCESS_TOKEN` (or `--access-token`), so
+pass it per command instead of exporting, and never print it. Run, task and log
+IDs only resolve under the org that owns them; on not-found/unauthorized, try
+the other token. Never run `rwx ... --help` with real credentials in the
+environment without `env -u <VAR>` (clap prints `[env: ...]` defaults).
+
+`allowed-tools` pre-approves only plain read-only `rwx` calls. Commands with an
+env-var prefix, a pipeline or `mktemp` may still prompt for approval.
+
+### Running a pipeline
+
+`rwx run` sends a git patch, so no commit or push is needed (HEAD's closest
+ancestor on `origin` must exist). The patch includes unpushed commits, staged,
+unstaged and untracked files; `.gitignore`d files are excluded and Git LFS
+changes error. `RWX_DISABLE_GIT_PATCH=1` turns it off.
+
+    rwx run .rwx/tests.yml --wait --fail-fast
+    rwx run .rwx/tests.yml --target <task-key> --wait   # one task + deps
+    rwx run .rwx/pyright.yml --wait --init paths="gtm_linear/client.py"
+    rwx run .rwx/pyrefly.yml --wait --init paths="gtm_linear/client.py"
+    rwx run .rwx/integration-tests.yml --wait           # live API, vault key
+
+Keep `commit-sha: ${{ event.git.sha }}` in each `on:` trigger and
+`ref: ${{ init.commit-sha }}` on `git/clone`; that wiring makes the patch apply.
+Use `--json` to parse, `--title` to label.
+
+### Results, logs, artifacts
+
+    rwx runs list
+    rwx results <run-id>                                   # status + failures
+    rwx logs <run-id> --task <task-key> --output "$(mktemp -d)"
+    rwx logs <task-id>
+    rwx artifacts --help
+
+A green run is not proof a step worked. Read the logs for steps that talk to
+third parties (Trunk prints `Error Encountered`; an empty JUnit glob uploads
+nothing and passes unless `--allow-empty-test-results=false`).
+
+### Authoring and debugging
+
+    rwx lint .rwx/<name>.yml                    # run after every edit
+    rwx docs pull /migrating/rwx-reference      # syntax reference; do not truncate
+    rwx docs search "<query>"; rwx docs pull <path>
+    rwx sandbox exec -- <command>               # persistent sandbox
+    rwx retry <run-id> / rwx debug <task-id> / rwx ssh <task-id>
+
+Read docs with `rwx docs pull` via Bash, not WebFetch. Also available:
+`rwx resolve` / `rwx update` (package and base-image versions), `rwx cancel`,
+`rwx dispatch`, `rwx crons`.
+
+### Vaults and secrets
+
+`LINEAR_API_KEY` lives in the `sdk-python-linear-it` vault. A vault needs repo
+grants `REPO:**`, `REPO:*/*`, `REPO:main`, "Allow public repositories" on
+(UI-only), and for `rwx run` dispatches `rwx vaults access allow --vault <name>
+--email <user>`. Branch patterns do not cross `/`. Do not read secrets, and
+confirm with the user before changing grants. Details: `.entire/agent-guide.md`
+("RWX access", "Creating a vault").
 
 ## Landing PRs
 
