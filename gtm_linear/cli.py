@@ -1483,8 +1483,9 @@ def _update_label_values(
         "--remove-label",
     )
     if set(added_ids).intersection(removed_ids):
+        message = "the same label cannot be added and removed in one update"
         raise typer.BadParameter(
-            "the same label cannot be added and removed in one update",
+            message,
             param_hint="--remove-label",
         )
     values: dict[str, Any] = {}
@@ -2297,8 +2298,9 @@ def update(
     normalized_added = {name.strip().casefold() for name in labels or []}
     normalized_removed = {name.strip().casefold() for name in remove_labels or []}
     if normalized_added.intersection(normalized_removed):
+        message = "the same label cannot be added and removed in one update"
         raise typer.BadParameter(
-            "the same label cannot be added and removed in one update",
+            message,
             param_hint="--remove-label",
         )
     assignee = _friendly_or_id(assignee, assignee_id, "--assignee", "--assignee-id")
