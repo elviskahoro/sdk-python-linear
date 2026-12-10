@@ -466,12 +466,20 @@ class LinearWorkflow:
         )
         return iter(self._run(self._collect(async_iterator)))
 
-    async def get_project_by_name_async(self, name: str) -> ProjectRefFields | None:
-        return await self._queries.get_project_by_name(name)
+    async def get_project_by_name_async(
+        self,
+        name: str,
+        team_id: str | None = None,
+    ) -> ProjectRefFields | None:
+        return await self._queries.get_project_by_name(name, team_id)
 
     @_sync_doc(LinearQueries.get_project_by_name)
-    def get_project_by_name(self, name: str) -> ProjectRefFields | None:
-        return self._run(self.get_project_by_name_async(name))
+    def get_project_by_name(
+        self,
+        name: str,
+        team_id: str | None = None,
+    ) -> ProjectRefFields | None:
+        return self._run(self.get_project_by_name_async(name, team_id))
 
     async def find_user_async(self, query: str) -> list[UserLookupFields]:
         return await self._queries.find_user(query)

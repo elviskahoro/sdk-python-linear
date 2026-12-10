@@ -1172,18 +1172,29 @@ class LinearQueries:
         async with aclosing(issues):
             return [issue async for issue in issues]
 
-    async def get_project_by_name(self, name: str) -> ProjectRefFields | None:
+    async def get_project_by_name(
+        self,
+        name: str,
+        team_id: str | None = None,
+    ) -> ProjectRefFields | None:
         """Fetch a project by name (case-insensitive).
+
+        Args:
+            name: Project name.
+            team_id: When given, only projects accessible to this team match.
 
         Returns:
             The project, or None if none matches. Project names are not unique;
             when several match, Linear's first result is returned.
         """
+        project_filter: dict[str, Any] = {"name": {"eqIgnoreCase": name}}
+        if team_id is not None:
+            project_filter["accessibleTeams"] = {"id": {"eq": team_id}}
         data = await self._client.execute_async(
             RESOLVE_PROJECT,
             dump_variables(
                 CliResolveProjectVariables(
-                    filter={"name": {"eqIgnoreCase": name}},
+                    filter=project_filter,
                 ),
             ),
         )
