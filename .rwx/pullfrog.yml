@@ -57,7 +57,7 @@ tasks:
 
   - key: pullfrog
     use: code
-    call: elviskahoro/pullfrog 2.0.1
+    call: elviskahoro/pullfrog 2.1.4
     with:
       repository: elviskahoro/sdk-python-linear
       pr: ${{ init.pr }}
