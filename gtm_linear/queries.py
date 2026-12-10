@@ -37,6 +37,12 @@ from ._generated.GetComment import (
     DOCUMENT as GET_COMMENT,
     GetCommentResult,
 )
+from ._generated.GetCommentWithChildren import (
+    DOCUMENT as GET_COMMENT_WITH_CHILDREN,
+    GetCommentWithChildrenResult,
+    GetCommentWithChildrenResultComment,
+    GetCommentWithChildrenVariables,
+)
 from ._generated.GetIssue import (
     DOCUMENT as GET_ISSUE,
     GetIssueResult,
@@ -65,12 +71,6 @@ from ._generated.GetUser import (
 from ._generated.GetViewer import (
     DOCUMENT as GET_VIEWER,
     GetViewerResult,
-)
-from ._generated.GetCommentWithChildren import (
-    DOCUMENT as GET_COMMENT_WITH_CHILDREN,
-    GetCommentWithChildrenResult,
-    GetCommentWithChildrenResultComment,
-    GetCommentWithChildrenVariables,
 )
 from ._generated.ListCommentChildren import (
     DOCUMENT as LIST_COMMENT_CHILDREN,

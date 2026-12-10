@@ -198,6 +198,30 @@ def _path_to_type(
     return None
 
 
+def _bare_selection(
+    name: str,
+    spec: dict[str, Any],
+    return_type: Any,  # noqa: ANN401
+) -> list[str]:
+    """Selection for an operation with no fragment.
+
+    Explicit ``fields`` are selected inline (ariadne cannot mix a fragment spread
+    with sibling fields); a nested connection alone selects nothing; otherwise a
+    bare payload selects ``success`` or every leaf.
+    """
+    leaves = _leaf_fields(return_type, set())
+    inline = spec.get("fields")
+    if inline is not None:
+        unknown = [f for f in inline if f not in leaves]
+        if unknown:
+            msg = f"operation {name}: {return_type.name} has no leaf fields {unknown}"
+            raise SystemExit(msg)
+        return list(inline)
+    if spec.get("connection") is not None:
+        return []
+    return ["success"] if "success" in leaves else list(leaves)
+
+
 def _render_operation(
     name: str,
     spec: dict[str, Any],
@@ -236,22 +260,7 @@ def _render_operation(
     if fragment_name is None:
         # No entity projection: a bare payload, e.g. issueDelete { success }, or
         # a nested connection selected directly on the returned entity.
-        inline = spec.get("fields")
-        if inline is not None:
-            # Explicit leaf selection next to a nested connection: ariadne cannot
-            # mix a fragment spread with sibling fields, so select leaves inline.
-            leaves = _leaf_fields(return_type, set())
-            unknown = [f for f in inline if f not in leaves]
-            if unknown:
-                msg = f"operation {name}: {return_type.name} has no leaf fields {unknown}"
-                raise SystemExit(msg)
-            body = list(inline)
-        elif connection is not None:
-            body = []
-        else:
-            leaves = _leaf_fields(return_type, set())
-            selection = ["success"] if "success" in leaves else leaves
-            body = list(selection)
+        body = _bare_selection(name, spec, return_type)
         target_type = return_type.name
     else:
         target = fragments[fragment_name]["on"]
