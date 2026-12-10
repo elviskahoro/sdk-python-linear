@@ -23,6 +23,7 @@ Usage:
     gtm-linear issue create --team ENG --title "Plan" --description-file plan.md
     gtm-linear issue update ENG-123 --priority 2 --apply
     gtm-linear issue update ENG-123 ENG-124 --state Done --apply
+    gtm-linear issue update ENG-123 --remove-label "email.finance" --apply
     gtm-linear issue update ENG-123 --description-file plan.md --apply
     gtm-linear issue comment ENG-123 --body "I am looking into this"
     cat note.md | gtm-linear issue comment ENG-123 --body-file - --apply
@@ -1448,26 +1449,50 @@ def _update_label_values(
     linear: LinearWorkflow,
     issue_id: str,
     labels: list[str] | None,
+    remove_labels: list[str] | None,
     *,
     clear_labels: bool,
     issue_team: tuple[str, str] | None = None,
-) -> tuple[dict[str, Any], list[str]]:
-    """Build label update fields (add-only, or clear all) plus display names.
+) -> tuple[dict[str, Any], list[str], list[str]]:
+    """Build targeted add/remove fields, or clear all, plus display names.
 
     ``issue_team`` is the issue's ``(id, key)`` when the caller already
     resolved it — the ``--state`` branch needs the same lookup, and every
     sync facade call pays a fresh HTTP client, so sharing it removes a real
-    extra round trip from ``issue update --state X --label Y``.
+    extra round trip from ``issue update --state X --label/--remove-label Y``.
     """
     if clear_labels:
-        return {"label_ids": []}, []
-    if not labels:
-        return {}, []
+        return {"label_ids": []}, [], []
+    if not labels and not remove_labels:
+        return {}, [], []
     team_id, team_key = (
         issue_team if issue_team is not None else _issue_team(linear, issue_id)
     )
-    ids, names = _resolve_labels(linear, team_id, team_key, labels, "--label")
-    return {"added_label_ids": ids}, names
+    added_ids, added_names = _resolve_labels(
+        linear,
+        team_id,
+        team_key,
+        labels or [],
+        "--label",
+    )
+    removed_ids, removed_names = _resolve_labels(
+        linear,
+        team_id,
+        team_key,
+        remove_labels or [],
+        "--remove-label",
+    )
+    if set(added_ids).intersection(removed_ids):
+        raise typer.BadParameter(
+            "the same label cannot be added and removed in one update",
+            param_hint="--remove-label",
+        )
+    values: dict[str, Any] = {}
+    if added_ids:
+        values["added_label_ids"] = added_ids
+    if removed_ids:
+        values["removed_label_ids"] = removed_ids
+    return values, added_names, removed_names
 
 
 def _normalize_issue_identifier(identifier: str) -> str:
@@ -1926,6 +1951,7 @@ class _UpdateFields:
     state: str | None
     project: str | None
     labels: list[str] | None
+    remove_labels: list[str] | None
     clear_description: bool
     clear_priority: bool
     clear_assignee: bool
@@ -1977,7 +2003,7 @@ def _build_update(
     # The state and label branches both need the issue's team; fetch it
     # once so `--state X --label Y` costs one lookup, not two.
     issue_team: tuple[str, str] | None = None
-    if fields.state is not None or fields.labels:
+    if fields.state is not None or fields.labels or fields.remove_labels:
         issue_team = _issue_team(linear, resolved.id)
         if fields.state is not None:
             state_id = _resolve_workflow_state(
@@ -1987,10 +2013,11 @@ def _build_update(
                 fields.state,
                 "--state",
             )
-    update_values, label_names = _update_label_values(
+    update_values, label_names, removed_label_names = _update_label_values(
         linear,
         resolved.id,
         fields.labels,
+        fields.remove_labels,
         clear_labels=fields.clear_labels,
         issue_team=issue_team,
     )
@@ -2014,6 +2041,8 @@ def _build_update(
     }
     if label_names:
         target["labels"] = label_names
+    if removed_label_names:
+        target["labelsToRemove"] = removed_label_names
     return resolved, update_input, payload, target
 
 
@@ -2221,9 +2250,19 @@ def update(
         list[str] | None,
         typer.Option("--label", help="Add a label by name or UUID (repeatable)."),
     ] = None,
+    remove_labels: Annotated[
+        list[str] | None,
+        typer.Option(
+            "--remove-label",
+            help="Remove one label by name or UUID (repeatable).",
+        ),
+    ] = None,
     clear_labels: Annotated[
         bool,
-        typer.Option("--clear-labels", help="Remove all labels."),
+        typer.Option(
+            "--clear-labels",
+            help="Remove all labels; cannot be combined with --label or --remove-label.",
+        ),
     ] = False,
     apply: ApplyOpt = False,
     as_json: JsonOpt = False,
@@ -2252,8 +2291,16 @@ def update(
             ("--state", state, clear_state, "--clear-state"),
             ("--project", project, clear_project, "--clear-project"),
             ("--label", labels, clear_labels, "--clear-labels"),
+            ("--remove-label", remove_labels, clear_labels, "--clear-labels"),
         ),
     )
+    normalized_added = {name.strip().casefold() for name in labels or []}
+    normalized_removed = {name.strip().casefold() for name in remove_labels or []}
+    if normalized_added.intersection(normalized_removed):
+        raise typer.BadParameter(
+            "the same label cannot be added and removed in one update",
+            param_hint="--remove-label",
+        )
     assignee = _friendly_or_id(assignee, assignee_id, "--assignee", "--assignee-id")
     state = _friendly_or_id(state, state_id, "--state", "--state-id")
     project = _friendly_or_id(project, project_id, "--project", "--project-id")
@@ -2267,6 +2314,7 @@ def update(
         ("--state", state, False, ""),
         ("--project", project, False, ""),
         ("--label", labels, clear_labels, "--clear-labels"),
+        ("--remove-label", remove_labels, clear_labels, "--clear-labels"),
     )
     _reject_clear_conflicts(pairs)
 
@@ -2283,6 +2331,7 @@ def update(
         state=state,
         project=project,
         labels=labels,
+        remove_labels=remove_labels,
         clear_description=clear_description,
         clear_priority=clear_priority,
         clear_assignee=clear_assignee,
