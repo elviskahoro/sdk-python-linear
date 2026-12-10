@@ -3380,6 +3380,74 @@ def test_update_label_adds_and_clear_labels_clears() -> None:
     assert json.loads(result.stdout)["payload"] == {"labelIds": []}  # noqa: S101
 
 
+def test_update_remove_label_preview_and_apply_only_removes_requested_labels() -> None:
+    result, route = _label_run(
+        [
+            "issue", "update", "ENG-1",
+            "--remove-label", "bug", "--remove-label", "enhancement", "--json",
+        ],
+    )  # fmt: skip
+    assert result.exit_code == 0  # noqa: S101
+    preview = json.loads(result.stdout)
+    assert preview["applied"] is False  # noqa: S101
+    assert preview["payload"] == {"removedLabelIds": ["l-1", "l-2"]}  # noqa: S101
+    assert preview["target"]["labelsToRemove"] == ["Bug", "enhancement"]  # noqa: S101
+    assert "UpdateIssue" not in _operation_names(route)  # noqa: S101
+
+    result, route = _label_run(
+        ["issue", "update", "ENG-1", "--remove-label", "bug", "--apply", "--json"],
+    )
+    assert result.exit_code == 0  # noqa: S101
+    assert _sent_variables(route, "UpdateIssue")["input"] == {  # noqa: S101
+        "removedLabelIds": ["l-1"],
+    }
+
+
+def test_update_rejects_adding_and_removing_the_same_label() -> None:
+    with respx.mock:
+        route = respx.post(API_URL).mock(side_effect=_graphql_router(labels=LABELS))
+        result = runner.invoke(
+            app,
+            [
+                "issue", "update", "ENG-1", "--label", "Bug",
+                "--remove-label", "bug",
+            ],
+            env=AUTH,
+        )  # fmt: skip
+    assert result.exit_code == 2  # noqa: S101
+    assert "same label cannot be added and removed" in result.output  # noqa: S101
+    assert route.call_count == 0  # noqa: S101
+
+
+def test_update_can_add_and_remove_different_labels_together() -> None:
+    result, _ = _label_run(
+        [
+            "issue", "update", "ENG-1", "--label", "Bug",
+            "--remove-label", "enhancement", "--json",
+        ],
+    )  # fmt: skip
+    assert result.exit_code == 0  # noqa: S101
+    preview = json.loads(result.stdout)
+    assert preview["payload"] == {  # noqa: S101
+        "addedLabelIds": ["l-1"],
+        "removedLabelIds": ["l-2"],
+    }
+    assert preview["target"]["labels"] == ["Bug"]  # noqa: S101
+    assert preview["target"]["labelsToRemove"] == ["enhancement"]  # noqa: S101
+
+
+def test_update_clear_labels_rejects_targeted_label_options() -> None:
+    with respx.mock:
+        route = respx.post(API_URL).mock(side_effect=_graphql_router(labels=LABELS))
+        result = runner.invoke(
+            app,
+            ["issue", "update", "ENG-1", "--remove-label", "bug", "--clear-labels"],
+            env=AUTH,
+        )
+    assert result.exit_code == 2  # noqa: S101
+    assert route.call_count == 0  # noqa: S101
+
+
 def test_labels_resolve_across_multiple_pages() -> None:
     many = [*LABELS, {"id": "l-3", "name": "Late"}, {"id": "l-4", "name": "bug"}]
     result, _ = _label_run(
