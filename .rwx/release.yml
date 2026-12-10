@@ -1,7 +1,7 @@
 # One-command release on RWX: rwx run .rwx/release.yml --init version=X.Y.Z --wait
 # Bumps the version (unless already at target), cuts CHANGELOG.md, commits to
 # main, then pushes the vX.Y.Z tag, which triggers .rwx/publish.yml.
-# Pushes use the rwx-automation-elviskahoro GitHub app token, which must be a
+# Pushes use the rwx-sdk-python-linear-release GitHub app token, which must be a
 # bypass actor ("Always allow") in the ruleset protecting main; GITHUB_TOKEN
 # cannot be one. CLI dispatch only: never runs from PR events.
 on:
@@ -22,7 +22,7 @@ tasks:
       ref: main
       submodules: false
       preserve-git-dir: true
-      github-token: ${{ vaults['sdk-python-linear-release'].github-apps.rwx-automation-elviskahoro.token }}
+      github-token: ${{ vaults['sdk-python-linear-release'].github-apps.rwx-sdk-python-linear-release.token }}
 
   - key: uv-install
     run: |
@@ -39,7 +39,7 @@ tasks:
     cache: false
     env:
       VERSION: ${{ init.version }}
-      GH_APP_TOKEN: ${{ vaults['sdk-python-linear-release'].github-apps.rwx-automation-elviskahoro.token }}
+      GH_APP_TOKEN: ${{ vaults['sdk-python-linear-release'].github-apps.rwx-sdk-python-linear-release.token }}
     run: |
       set -euo pipefail
       tag="v${VERSION}"
@@ -53,7 +53,7 @@ tasks:
       state="$(python3 scripts/release_prep.py compare "${VERSION}")"
       [ "${state}" != "older" ] || { echo "refusing: pyproject is newer than ${VERSION}" >&2; exit 1; }
 
-      git config user.name "rwx-automation-elviskahoro[bot]"
+      git config user.name "rwx-sdk-python-linear-release[bot]"
       git config user.email "github@elvis.ai"
 
       files=(CHANGELOG.md)
