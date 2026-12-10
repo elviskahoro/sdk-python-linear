@@ -185,7 +185,16 @@ Pullfrog or agent fix commit pushed to PR branches. CI stays the independent gat
   what failed. Do not retry the same fix in a loop.
 - Never weaken, skip, delete, or loosen tests/assertions to get a check green.
   If a test looks flaky or wrong, say so in a comment and leave it to a human.
-- Do not edit `.rwx/`, `.github/`, vault or branch-protection configuration.
+- The automated Pullfrog fix bot must not edit `.rwx/`, `.github/`, vault or
+  branch-protection configuration.
+- Interactive agents working an owner-assigned issue may edit `.rwx/` (and
+  `.github/` workflows) on their own PR branch to fix CI infrastructure
+  failures, including runner sizing (`defaults.runner` cpus/memory; RWX
+  rejects some combinations such as 2 CPUs with 32 GB, so raise them
+  together, e.g. 8 CPUs / 32gb). Before pushing, run `rwx lint`, run the
+  gate (`rwx run .rwx/pullfrog.yml --init pr=<n> --init ref=<sha> --wait`),
+  and read the task logs. Vault, secret, and branch-protection edits stay
+  human-only for everyone.
 - Do not add secrets or touch the `sdk-python-linear-it` vault. Integration
   tests are gated to PRs authored by the repo owner or by `github-actions[bot]`
   on `release/v*` branches (the gate in `.rwx/integration-tests.yml` checks
