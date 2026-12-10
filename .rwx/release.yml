@@ -22,7 +22,7 @@ tasks:
       ref: main
       submodules: false
       preserve-git-dir: true
-      github-token: ${{ vaults['code-review'].github-apps.rwx-automation-elviskahoro.token }}
+      github-token: ${{ vaults['sdk-python-linear-release'].github-apps.rwx-automation-elviskahoro.token }}
 
   - key: uv-install
     run: |
@@ -39,7 +39,7 @@ tasks:
     cache: false
     env:
       VERSION: ${{ init.version }}
-      GH_APP_TOKEN: ${{ vaults['code-review'].github-apps.rwx-automation-elviskahoro.token }}
+      GH_APP_TOKEN: ${{ vaults['sdk-python-linear-release'].github-apps.rwx-automation-elviskahoro.token }}
     run: |
       set -euo pipefail
       tag="v${VERSION}"
