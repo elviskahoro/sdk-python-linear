@@ -412,6 +412,7 @@ Issue(
     description: str | None,
     url: str,
     priority: float,        # 0=None, 1=Urgent, 2=High, 3=Medium, 4=Low (Linear convention; Linear's schema types this Float!)
+    due_date: date | None,  # Linear's TimelessDate; null when no due date is set
     state: IssueFieldsState,  # nested object: {id, name, type}; state.name is the display string, e.g. "In Progress"
     assignee: User | None,  # {id, name, email, active}
     project: IssueFieldsProject | None,  # {id, name}; null when the issue is in no project

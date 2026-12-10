@@ -45,6 +45,7 @@ def issue_payload(
         "description": "desc",
         "url": "https://linear.app/x/issue/ENG-1",
         "priority": 2,
+        "dueDate": None,
         "state": {"id": "st-1", "name": "In Progress", "type": "started"},
         "assignee": user_payload() if assignee else None,
         "project": {"id": "proj-1", "name": "Backend"} if project else None,
