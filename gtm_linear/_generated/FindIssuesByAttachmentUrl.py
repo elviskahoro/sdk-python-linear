@@ -65,6 +65,7 @@ fragment AttachmentLookupIssueFields on Issue {
 fragment IssueContextAttachmentFields on Attachment {
   id
   title
+  subtitle
   url
   source
   sourceType

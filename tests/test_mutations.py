@@ -655,6 +655,26 @@ async def test_create_issue_label_sends_color() -> None:
     }
 
 
+async def test_create_issue_label_workspace_omits_team_id() -> None:
+    created = {
+        "data": {
+            "issueLabelCreate": {
+                "success": True,
+                "issueLabel": {"id": "l-4", "name": "W"},
+            },
+        },
+    }
+    with respx.mock:
+        route = respx.post(API_URL).mock(
+            return_value=httpx.Response(200, json=created),
+        )
+        async with LinearClient(api_key="key") as client:
+            label = await LinearMutations(client).create_issue_label(None, "W")
+    assert label.id == "l-4"
+    body = json.loads(route.calls.last.request.read())
+    assert body["variables"]["input"] == {"name": "W"}
+
+
 @pytest.mark.parametrize(
     ("method", "root"),
     [("add_issue_label", "issueAddLabel"), ("remove_issue_label", "issueRemoveLabel")],

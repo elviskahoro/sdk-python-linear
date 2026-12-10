@@ -66,6 +66,8 @@ class IssueFields(LinearModel):
     """Issue URL."""
     priority: float
     """The priority of the issue. 0 = No priority, 1 = Urgent, 2 = High, 3 = Medium, 4 = Low."""
+    due_date: Optional[date]
+    """The date at which the issue is due."""
     state: IssueFieldsState
     """The workflow state (issue status) that the issue is currently in. Workflow states represent the issue's progress through the team's workflow, such as Triage, Todo, In Progress, Done, or Canceled."""
     assignee: Optional[UserFields]
@@ -286,6 +288,8 @@ class IssueContextAttachmentFields(LinearModel):
     """The unique identifier of the entity."""
     title: str
     """Content for the title line in the Linear attachment widget."""
+    subtitle: Optional[str]
+    """Content for the subtitle line in the Linear attachment widget."""
     url: str
     """The URL of the external resource this attachment links to. Also serves as a unique identifier for the attachment within an issue; no two attachments on the same issue can share the same URL."""
     source: Optional[dict[str, Any]]

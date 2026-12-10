@@ -1,0 +1,50 @@
+# Runs the pytest-codspeed benchmarks in tests/benchmarks/ and uploads them to
+# CodSpeed (https://app.codspeed.io/elviskahoro/sdk-python-linear), which
+# compares every pull request against the latest main run. CPU simulation
+# counts instructions, so results do not depend on the runner's load.
+# Authenticates with OIDC: no CodSpeed token is stored in the repository.
+name: CodSpeed
+
+on:
+  push:
+    branches:
+      - main
+  pull_request: {}
+  # Lets CodSpeed trigger backtest runs to build initial history.
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: codspeed-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  benchmarks:
+    name: Run benchmarks
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install uv
+        run: |
+          set -euo pipefail
+          script="$(mktemp)"
+          curl -LsSf https://astral.sh/uv/0.11.29/install.sh -o "${script}"
+          echo "504a79fd2ed0dcd47e7f04f0792cfd0871f62e24a7fe40fa8ae0f563a369f2bd  ${script}" | sha256sum -c -
+          sh "${script}"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: Install dependencies
+        run: uv sync --locked
+      - name: Run the benchmarks
+        uses: CodSpeedHQ/action@ca909ca8b60401c041f627a1d9117aa90dce9524 # v5.8.1
+        with:
+          mode: simulation
+          run: uv run pytest tests/benchmarks --codspeed

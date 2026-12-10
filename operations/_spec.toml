@@ -57,7 +57,16 @@ parent = ["id"]
 
 [fragments.IssueContextAttachmentFields]
 on = "Attachment"
-fields = ["id", "title", "url", "source", "sourceType", "metadata", "createdAt"]
+fields = [
+  "id",
+  "title",
+  "subtitle",
+  "url",
+  "source",
+  "sourceType",
+  "metadata",
+  "createdAt",
+]
 
 [fragments.IssueContextRelationFields]
 on = "IssueRelation"
@@ -100,7 +109,15 @@ relatedIssue = ["id", "identifier"]
 
 [fragments.IssueFields]
 on = "Issue"
-fields = ["id", "identifier", "title", "description", "url", "priority"]
+fields = [
+  "id",
+  "identifier",
+  "title",
+  "description",
+  "url",
+  "priority",
+  "dueDate",
+]
 # A string value spreads that fragment; list values are inlined.
 [fragments.IssueFields.expand]
 state = ["id", "name", "type"]

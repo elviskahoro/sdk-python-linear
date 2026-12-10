@@ -539,21 +539,24 @@ class LinearMutations:
 
     async def create_issue_label(
         self,
-        team_id: str,
+        team_id: str | None,
         name: str,
         color: str | None = None,
     ) -> IssueLabelRefFields:
-        """Create a team label (no existence check).
+        """Create a team or workspace label (no existence check).
 
         Args:
-            team_id: The ID of the team the label belongs to.
+            team_id: The ID of the team the label belongs to, or ``None`` to
+                create a workspace-level label.
             name: The label name.
             color: Optional hex color, e.g. ``"#ff0000"``.
 
         Returns:
             The created label (``id`` and ``name``).
         """
-        label_input = IssueLabelCreateInput(team_id=team_id, name=name)
+        label_input = IssueLabelCreateInput(name=name)
+        if team_id is not None:
+            label_input.team_id = team_id
         if color is not None:
             label_input.color = color
         created = await self._client.execute_async(
