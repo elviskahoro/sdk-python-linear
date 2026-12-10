@@ -8,6 +8,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Dev-only: CodSpeed benchmarks in `tests/benchmarks/` (pytest-codspeed) and
+  the `.github/workflows/codspeed.yml` workflow that runs them on pull
+  requests and pushes to `main`.
 - `get_project_by_name` takes an optional `team_id` to scope the match to a team (#335).
 - `create_issue_label` accepts `team_id=None` to create a workspace-level label, and `Issue` (`IssueFields`) now includes `due_date` (#339).
 
