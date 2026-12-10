@@ -100,7 +100,7 @@ relatedIssue = ["id", "identifier"]
 
 [fragments.IssueFields]
 on = "Issue"
-fields = ["id", "identifier", "title", "description", "url", "priority"]
+fields = ["id", "identifier", "title", "description", "url", "priority", "dueDate"]
 # A string value spreads that fragment; list values are inlined.
 [fragments.IssueFields.expand]
 state = ["id", "name", "type"]

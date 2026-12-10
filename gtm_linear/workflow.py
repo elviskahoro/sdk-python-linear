@@ -1020,7 +1020,7 @@ class LinearWorkflow:
 
     async def create_issue_label_async(
         self,
-        team_id: str,
+        team_id: str | None,
         name: str,
         color: str | None = None,
     ) -> IssueLabelRefFields:
@@ -1029,7 +1029,7 @@ class LinearWorkflow:
     @_sync_doc(LinearMutations.create_issue_label)
     def create_issue_label(
         self,
-        team_id: str,
+        team_id: str | None,
         name: str,
         color: str | None = None,
     ) -> IssueLabelRefFields:
