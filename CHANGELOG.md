@@ -8,6 +8,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `LinearQueries.get_comment_with_children(comment_id, first, after)` reads a
+  comment (id, body, createdAt) and one page of replies in a single request
+  (#340).
 - Dev-only: CodSpeed benchmarks in `tests/benchmarks/` (pytest-codspeed) and
   the `.github/workflows/codspeed.yml` workflow that runs them on pull
   requests and pushes to `main`.

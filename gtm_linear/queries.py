@@ -37,6 +37,12 @@ from ._generated.GetComment import (
     DOCUMENT as GET_COMMENT,
     GetCommentResult,
 )
+from ._generated.GetCommentWithChildren import (
+    DOCUMENT as GET_COMMENT_WITH_CHILDREN,
+    GetCommentWithChildrenResult,
+    GetCommentWithChildrenResultComment,
+    GetCommentWithChildrenVariables,
+)
 from ._generated.GetIssue import (
     DOCUMENT as GET_ISSUE,
     GetIssueResult,
@@ -306,6 +312,39 @@ class LinearQueries:
                 _empty_page_payload(),
             )
         return ListCommentChildrenResult.model_validate(data).comment.children
+
+    async def get_comment_with_children(
+        self,
+        comment_id: str,
+        first: int = 50,
+        after: str | None = None,
+        *,
+        include_archived: bool = False,
+    ) -> GetCommentWithChildrenResultComment | None:
+        """Fetch a comment (id, body, createdAt) and one page of replies in one request.
+
+        Returns ``None`` if the comment is missing. Page further with
+        ``list_comment_children_page(after=comment.children.page_info.end_cursor)``.
+        """
+        try:
+            data = await self._client.execute_async(
+                GET_COMMENT_WITH_CHILDREN,
+                dump_variables(
+                    GetCommentWithChildrenVariables(
+                        id=comment_id,
+                        first=first,
+                        after=after,
+                        include_archived=include_archived,
+                    ),
+                ),
+            )
+        except LinearGraphQLError as exc:
+            if any(looks_like_not_found(e) for e in exc.errors):
+                return None
+            raise
+        if not data.get("comment"):
+            return None
+        return GetCommentWithChildrenResult.model_validate(data).comment
 
     def iter_comment_children(
         self,

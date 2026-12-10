@@ -443,6 +443,17 @@ field = "children"
 fragment = "IssueContextCommentFields"
 arguments = { first = "$first", after = "$after", includeArchived = "$includeArchived" }
 
+[operations.GetCommentWithChildren]
+kind = "query"
+root = "comment"
+fields = ["id", "body", "createdAt"]
+variables = { id = "String!", first = "Int!", after = "String", includeArchived = "Boolean!" }
+arguments = { id = "$id" }
+[operations.GetCommentWithChildren.connection]
+field = "children"
+fragment = "IssueContextCommentFields"
+arguments = { first = "$first", after = "$after", includeArchived = "$includeArchived" }
+
 [operations.ListIssueAttachments]
 kind = "query"
 root = "issue"

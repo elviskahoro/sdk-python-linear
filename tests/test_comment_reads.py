@@ -101,3 +101,39 @@ async def test_comment_children_missing_comment_is_empty_page() -> None:
             page = await LinearQueries(client).list_comment_children_page("nope")
 
     assert page.nodes == []
+
+
+async def test_get_comment_with_children_single_request() -> None:
+    payload = {
+        "id": "c0",
+        "body": "root",
+        "createdAt": "2026-09-01T12:00:00Z",
+        "children": {
+            "nodes": [_comment("a"), _comment("b")],
+            "pageInfo": page_info_payload(has_next=True, end="cur"),
+        },
+    }
+    with respx.mock:
+        route = respx.post(API_URL).mock(
+            return_value=httpx.Response(200, json={"data": {"comment": payload}}),
+        )
+        async with LinearClient(api_key="key") as client:
+            comment = await LinearQueries(client).get_comment_with_children("c0")
+
+    assert route.call_count == 1
+    assert comment is not None
+    assert comment.body == "root"
+    assert [c.id for c in comment.children.nodes] == ["a", "b"]
+    assert comment.children.page_info.has_next_page is True
+    assert comment.children.page_info.end_cursor == "cur"
+
+
+async def test_get_comment_with_children_missing_returns_none() -> None:
+    with respx.mock:
+        respx.post(API_URL).mock(
+            return_value=httpx.Response(200, json={"data": {"comment": None}}),
+        )
+        async with LinearClient(api_key="key") as client:
+            comment = await LinearQueries(client).get_comment_with_children("nope")
+
+    assert comment is None
