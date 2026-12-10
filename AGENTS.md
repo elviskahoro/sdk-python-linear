@@ -127,7 +127,9 @@ do not edit). Repo-specific details follow.
 
 List token names (never values):
 
-    env | grep -E '^RW[XC]_ACCESS_TOKEN_' | cut -d= -f1
+```bash
+env | grep -E '^RW[XC]_ACCESS_TOKEN_' | cut -d= -f1
+```
 
 Names look like `RWX_ACCESS_TOKEN_<ORG>` (prefix may be `RWC_`); `<ORG>` is the
 uppercased org. The CLI reads only `RWX_ACCESS_TOKEN` (or `--access-token`), so
@@ -146,11 +148,13 @@ ancestor on `origin` must exist). The patch includes unpushed commits, staged,
 unstaged and untracked files; `.gitignore`d files are excluded and Git LFS
 changes error. `RWX_DISABLE_GIT_PATCH=1` turns it off.
 
-    rwx run .rwx/tests.yml --wait --fail-fast
-    rwx run .rwx/tests.yml --target <task-key> --wait   # one task + deps
-    rwx run .rwx/pyright.yml --wait --init paths="gtm_linear/client.py"
-    rwx run .rwx/pyrefly.yml --wait --init paths="gtm_linear/client.py"
-    rwx run .rwx/integration-tests.yml --wait           # live API, vault key
+```bash
+rwx run .rwx/tests.yml --wait --fail-fast
+rwx run .rwx/tests.yml --target <task-key> --wait   # one task + deps
+rwx run .rwx/pyright.yml --wait --init paths="gtm_linear/client.py"
+rwx run .rwx/pyrefly.yml --wait --init paths="gtm_linear/client.py"
+rwx run .rwx/integration-tests.yml --wait           # live API, vault key
+```
 
 Keep `commit-sha: ${{ event.git.sha }}` in each `on:` trigger and
 `ref: ${{ init.commit-sha }}` on `git/clone`; that wiring makes the patch apply.
@@ -158,11 +162,13 @@ Use `--json` to parse, `--title` to label.
 
 ### Results, logs, artifacts
 
-    rwx runs list
-    rwx results <run-id>                                   # status + failures
-    rwx logs <run-id> --task <task-key> --output "$(mktemp -d)"
-    rwx logs <task-id>
-    rwx artifacts --help
+```bash
+rwx runs list
+rwx results <run-id>                                   # status + failures
+rwx logs <run-id> --task <task-key> --output "$(mktemp -d)"
+rwx logs <task-id>
+rwx artifacts --help
+```
 
 A green run is not proof a step worked. Read the logs for steps that talk to
 third parties (Trunk prints `Error Encountered`; an empty JUnit glob uploads
@@ -170,11 +176,13 @@ nothing and passes unless `--allow-empty-test-results=false`).
 
 ### Authoring and debugging
 
-    rwx lint .rwx/<name>.yml                    # run after every edit
-    rwx docs pull /migrating/rwx-reference      # syntax reference; do not truncate
-    rwx docs search "<query>"; rwx docs pull <path>
-    rwx sandbox exec -- <command>               # persistent sandbox
-    rwx retry <run-id> / rwx debug <task-id> / rwx ssh <task-id>
+```bash
+rwx lint .rwx/<name>.yml                    # run after every edit
+rwx docs pull /migrating/rwx-reference      # syntax reference; do not truncate
+rwx docs search "<query>"; rwx docs pull <path>
+rwx sandbox exec -- <command>               # persistent sandbox
+rwx retry <run-id> / rwx debug <task-id> / rwx ssh <task-id>
+```
 
 Read docs with `rwx docs pull` via Bash, not WebFetch. Also available:
 `rwx resolve` / `rwx update` (package and base-image versions), `rwx cancel`,
