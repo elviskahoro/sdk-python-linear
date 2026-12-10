@@ -286,6 +286,8 @@ class IssueContextAttachmentFields(LinearModel):
     """The unique identifier of the entity."""
     title: str
     """Content for the title line in the Linear attachment widget."""
+    subtitle: Optional[str]
+    """Content for the subtitle line in the Linear attachment widget."""
     url: str
     """The URL of the external resource this attachment links to. Also serves as a unique identifier for the attachment within an issue; no two attachments on the same issue can share the same URL."""
     source: Optional[dict[str, Any]]

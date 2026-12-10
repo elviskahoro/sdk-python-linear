@@ -34,6 +34,7 @@ def _attachment(attachment_id: str) -> dict[str, Any]:
     return {
         "id": attachment_id,
         "title": f"Attachment {attachment_id}",
+        "subtitle": f"source-{attachment_id}",
         "url": f"https://github.com/acme/repo/pull/{attachment_id}",
         "source": {"integration": "github"},
         "sourceType": "github",
@@ -126,6 +127,7 @@ async def test_issue_context_page_exposes_typed_nodes_and_forwards_options(
         assert page.nodes[0].user.name == "Alice"
     elif connection == "attachments":
         assert page.nodes[0].title == "Attachment node-1"
+        assert page.nodes[0].subtitle == "source-node-1"
         assert page.nodes[0].source_type == "github"
         assert page.nodes[0].metadata == {"state": "open"}
     else:

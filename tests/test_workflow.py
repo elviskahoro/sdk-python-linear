@@ -751,6 +751,7 @@ def test_sync_iter_issues_by_attachment_url_materializes_pages() -> None:
     attachment = {
         "id": "a1",
         "title": "t",
+        "subtitle": None,
         "url": url,
         "source": None,
         "sourceType": None,

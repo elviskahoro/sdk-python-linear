@@ -45,6 +45,7 @@ query ListIssueAttachments($id: String!, $first: Int!, $after: String, $includeA
 fragment IssueContextAttachmentFields on Attachment {
   id
   title
+  subtitle
   url
   source
   sourceType

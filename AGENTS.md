@@ -83,9 +83,15 @@ idle. Authenticate per command with
 rwx sandbox exec -- uv run pytest -q                                # test suite (network tests deselected)
 rwx sandbox exec -- uv run python scripts/gen_operations.py --check # operations/*.graphql vs _spec.toml
 rwx sandbox exec -- uv run python scripts/codegen.py --check        # generated models vs pinned schema
-rwx sandbox exec -- trunk check --all                               # lint (may need trunk installed in sandbox.yml)
+rwx run .rwx/lint.yml --wait                                         # lint/format: Trunk runs ONLY via RWX
 rwx sandbox reset                                                   # discard sandbox state and start fresh
 ```
+
+**Trunk (lint/format) always runs through RWX, never locally and never in
+`rwx sandbox exec`** (trunk is not installed there). Push the branch, then
+`RWX_ACCESS_TOKEN="$RWX_ACCESS_TOKEN_ELVISKAHORO" rwx run .rwx/lint.yml --wait`
+and read failures with `rwx results <run-id>` / `rwx logs <task-id>`. Fix
+formatting by hand to match what the log reports, then rerun.
 
 Other sandbox commands: `rwx sandbox start --wait`, `push`, `list`, `stop`.
 Full-pipeline runs: `rwx run .rwx/tests.yml --wait`. Docs:
