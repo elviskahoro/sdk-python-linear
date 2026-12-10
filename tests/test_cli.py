@@ -3669,3 +3669,19 @@ def test_label_create_rejects_bad_color() -> None:
         env=AUTH,
     )
     assert result.exit_code != 0  # noqa: S101
+
+
+def test_update_remove_label_sends_removed_label_ids() -> None:
+    result, _ = _label_run(
+        ["issue", "update", "ENG-1", "--remove-label", "bug", "--json"],
+    )
+    assert result.exit_code == 0  # noqa: S101
+    out = json.loads(result.stdout)
+    assert out["payload"] == {"removedLabelIds": ["l-1"]}  # noqa: S101
+
+
+def test_update_remove_label_conflicts_with_clear_labels() -> None:
+    result, _ = _label_run(
+        ["issue", "update", "ENG-1", "--remove-label", "bug", "--clear-labels"],
+    )
+    assert result.exit_code != 0  # noqa: S101
