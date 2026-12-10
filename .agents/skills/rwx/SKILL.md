@@ -72,6 +72,12 @@ When making changes, you can run validation on the config:
 # RWX in this repo (local additions)
 
 
+## Trunk always runs via RWX
+
+Never run `trunk` locally or in `rwx sandbox exec` (not installed there). Run
+lint/format with `rwx run .rwx/lint.yml --wait` (after pushing the branch), then
+read the `trunk-check-pr` task logs with `rwx logs`. Rerun after fixing.
+
 ## Repo CI pipelines and auth
 
 CI definitions live in `.rwx/`:
