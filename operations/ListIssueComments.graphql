@@ -1,6 +1,6 @@
-query ListIssueComments($id: String!, $first: Int!, $after: String, $includeArchived: Boolean!) {
+query ListIssueComments($id: String!, $first: Int!, $after: String, $includeArchived: Boolean!, $filter: CommentFilter) {
   issue(id: $id) {
-    comments(first: $first, after: $after, includeArchived: $includeArchived) {
+    comments(first: $first, after: $after, includeArchived: $includeArchived, filter: $filter) {
       nodes {
         ...IssueContextCommentFields
       }

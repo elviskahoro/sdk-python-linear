@@ -5,7 +5,7 @@
 
 Async-first Python SDK for the [Linear](https://linear.app) GraphQL API. Thin, typed wrapper around `httpx2` (Pydantic-maintained fork) with optional sync support, generated Pydantic models, explicit error semantics, and a bundled CLI.
 
-> **Status:** Alpha (`0.11.0`, see `pyproject.toml` and `CHANGELOG.md`). API surface is small but incomplete — fall back to raw `LinearClient.execute_async` for anything not yet wrapped.
+> **Status:** Alpha (`0.13.0`, see `pyproject.toml` and `CHANGELOG.md`). API surface is small but incomplete — fall back to raw `LinearClient.execute_async` for anything not yet wrapped.
 
 ---
 
@@ -182,6 +182,7 @@ Importable from `gtm_linear`:
 | `LinearMutations` | class | Typed write helpers |
 | `LinearWorkflow` | class | Injected-key sync/async facade for CLI workflows |
 | `LinearAPIError` | exception | Raised on HTTP non-200 OR GraphQL `errors` field present |
+| `LinearStorageError` | exception | `LinearAPIError` subclass raised when a signed file upload to storage fails; carries `status_code` when a response was received |
 | `LinearPaginationError` | exception | Raised by `iter_*` when a connection stalls: several consecutive empty pages while `hasNextPage` stays true |
 | `LinearWorkflowStateLookupError` | exception | Raised when a state-type lookup finds zero or multiple matching workflow states |
 | `Issue` | model | Linear issue |
@@ -196,6 +197,7 @@ Importable from `gtm_linear`:
 | `IssueCommentConnection`, `IssueAttachmentConnection` | model | Paginated issue context collections |
 | `IssueRelationConnection`, `IssueInverseRelationConnection` | model | Paginated outgoing and incoming issue relations |
 | `IssueCreateInput` | input | `title`, `teamId`, optional `description`, `labelIds`, `priority`, `assigneeId`, `projectId`, `stateId` |
+| `ProjectCreateInput` | input | `name`, `teamIds`, optional `description`, `targetDate`, `leadId`, `statusId` |
 | `IssueUpdateInput` | input | Optional `title`, `description`, `labelIds`, `priority`, `assigneeId`, `projectId`, `stateId` |
 | `IssueLabelCreateInput` | input | Required `name`; optional `teamId` (omit for a workspace-level label), `color`, `description` |
 | `AttachmentCreateInput` | input | Required `issueId`, `url`, `title`; optional `subtitle` and schema-supported metadata |
@@ -271,6 +273,7 @@ methods also accept human-readable issue identifiers.
 | Method | Args | Returns | Notes |
 | --- | --- | --- | --- |
 | `get_issue(issue_id)` | `str` | `Issue \| None` | Returns `None` on not-found (not an error) |
+| `list_comments_page(filter=None, first=50, after=None, include_archived=False)` | `dict \| None`, `int`, `str \| None`, `bool` | `ListCommentsResultComments` | One workspace-wide comment page filtered server-side by a `CommentFilter` (e.g. `{"body": {"contains": text}}`); each node carries its `issue` (`id`, `identifier`, `title`, `url`). `iter_comments(filter, page_size=50, limit=None, include_archived=False)` is the iterator variant (async on `LinearQueries`; `LinearWorkflow` has `iter_comments_async` and a sync twin) |
 | `list_issue_comments_page(issue_id, first=50, after=None, include_archived=False)` | `str`, `int`, `str \| None`, `bool` | `IssueCommentConnection` | One typed comment page, including workspace or external author |
 | `iter_issue_comments(issue_id, page_size=50, limit=None, include_archived=False)` | `str`, `int`, `int \| None`, `bool` | `AsyncIterator[IssueContextComment]` | Follows every comment page automatically |
 | `list_issue_attachments_page(issue_id, first=50, after=None, include_archived=False)` | `str`, `int`, `str \| None`, `bool` | `IssueAttachmentConnection` | One typed attachment page with source metadata |
@@ -292,7 +295,7 @@ methods also accept human-readable issue identifiers.
 | `get_workflow_state_by_name(team_id, name, include_archived=False)` | `str`, `str`, `bool` | `WorkflowState` | Case-insensitive name match; raises `LinearWorkflowStateLookupError` for zero or multiple matches |
 | `resolve_workflow_state(team_id, state_type, name=None, *, include_archived=False)` | `str`, `str`, `str \| None`, `bool` | `WorkflowState` | Prefers a case-insensitive exact name within the requested type; otherwise requires a unique state of that type; raises `LinearWorkflowStateLookupError` for no match or ambiguity |
 | `find_issues_by_attachment_url(url, include_archived=True)` | `str`, `bool` | `list[AttachmentLookupIssue]` | Issues with an attachment whose URL equals `url`; each carries `created_at`, `state.type`, and the matching attachment (with `metadata`) in `attachments.nodes`. `iter_issues_by_attachment_url(url, page_size=50, limit=None, include_archived=True)` is the iterator variant (async on `LinearQueries`; `LinearWorkflow` has `iter_issues_by_attachment_url_async` and a sync twin that materializes every page). Only the first 50 attachments of each issue are inspected, so an issue with more can match yet return no attachment |
-| `get_project_by_name(name)` | `str` | `ProjectRef \| None` | Case-insensitive; project names are not unique, so Linear's first match wins |
+| `get_project_by_name(name, team_id=None)` | `str`, `str \| None` | `ProjectRef \| None` | Case-insensitive; `team_id` limits matches to that team's projects; names are not unique, so Linear's first match wins |
 | `find_user(query)` | `str` | `list[UserLookup]` | Case-insensitive match on `name`, `displayName`, or `email` (OR); returns up to 10 so callers can handle ambiguity |
 | `find_issue_labels(team_id, names)` | `str`, `list[str]` | `dict[str, list[IssueLabel]]` | Read-only, case-insensitive resolve across team and workspace labels; unmatched names map to `[]`, ambiguous ones to several labels |
 | `list_issue_labels(team_id, first=50)` | `str`, `int` | `list[IssueLabel]` | First page of team-scoped and workspace labels; use `iter_issue_labels` for all pages |
@@ -473,9 +476,16 @@ Pydantic validation errors.
 | `create_issue(input_)` | `IssueCreateInput` | `Issue` (full) | `ValueError` if API returns no issue; `LinearAPIError` on transport failure |
 | `update_issue(issue_id, update)` | `str`, `IssueUpdateInput` | `Issue` (full) | `ValueError` if API returns no issue; `LinearAPIError` on transport failure |
 | `delete_issue(issue_id)` | `str` | `bool` (success flag) | `LinearAPIError` on transport failure |
+| `archive_issue(issue_id)` | `str` | `bool` (success flag) | `LinearAPIError` on transport failure |
+| `unarchive_issue(issue_id)` | `str` | `bool` (success flag) | `LinearAPIError` on transport failure |
+| `create_project(input_)` | `ProjectCreateInput` | `ProjectFields` | `ValueError` if no project returned |
+| `delete_project(project_id)` | `str` | `bool` (success flag; trashes, restorable) | `LinearAPIError` on transport failure |
 | `create_comment(issue_id, body)` | `str`, `str` | `Comment` (full) | `ValueError` if API returns no comment; `LinearAPIError` on transport failure |
+| `update_comment(comment_id, body)` | `str`, `str` | `Comment` (full) | Pydantic validation error for malformed response; `LinearAPIError` on transport failure |
+| `delete_comment(comment_id)` | `str` | `bool` (success flag) | Pydantic validation error for malformed response; `LinearAPIError` on transport failure |
 | `find_or_create_issue_label(team_id, name)` | `str`, `str` | `IssueLabel` (`id` and `name`) | Pydantic validation error for malformed response; `LinearAPIError` on API failure |
 | `create_attachment(input_)` | `AttachmentCreateInput` | `Attachment` (typed projection) | Pydantic validation error for malformed response; `LinearAPIError` on API failure |
+| `upload_file(content, filename, content_type, *, make_public=None, extra_headers=None, put=None)` | `bytes`, `str`, `str`, optional `bool`, optional header mapping, optional async `put(url, content, headers)` callable | `str` (permanent asset URL) | `ValueError` if Linear returns no upload details; `LinearAPIError` on API failure; `LinearStorageError` on storage failure |
 | `create_issue_relation(input_)` | `IssueRelationCreateInput` | `IssueRelation` (both issue identifiers included) | Pydantic validation error for malformed response; `LinearAPIError` on API failure |
 
 ### Mutation pitfalls
@@ -486,6 +496,7 @@ Pydantic validation errors.
 - `create_comment` returns a typed `Comment` with `createdAt` parsed as a timezone-aware `datetime` when Linear returns an ISO-8601 timestamp.
 - `find_or_create_issue_label(team_id, name)` matches case-insensitively across the team's labels and workspace-level labels and creates the label on the team when nothing matches; when a team label and a workspace label share the name, it returns whichever Linear lists first (the returned `id` and `name` cannot tell them apart).
 - `create_attachment` returns Linear's existing attachment when the same URL is already linked to that issue; Linear updates that attachment rather than creating a duplicate.
+- `upload_file` sends bytes to the third-party storage URL signed by Linear. It uses a separate client so the Linear API key is not sent to storage. Pass `extra_headers` to add PUT headers (e.g. `Cache-Control`) or `put` to replace the storage PUT with your own async callable (e.g. a test fake).
 - Generated attachment and relation inputs validate required IDs, URLs, and relation types before sending the request.
 
 ### Linking external work and relating issues

@@ -124,11 +124,51 @@ async def test_async_facade_delegates_every_query_and_mutation(
         "update_issue",
         mutation("update_issue", "issue"),
     )
+    monkeypatch.setattr(
+        LinearMutations,
+        "add_issue_label",
+        mutation("add_issue_label", "issue"),
+    )
+    monkeypatch.setattr(
+        LinearMutations,
+        "remove_issue_label",
+        mutation("remove_issue_label", "issue"),
+    )
     monkeypatch.setattr(LinearMutations, "delete_issue", mutation("delete_issue", True))
+    monkeypatch.setattr(
+        LinearMutations,
+        "archive_issue",
+        mutation("archive_issue", True),
+    )
+    monkeypatch.setattr(
+        LinearMutations,
+        "unarchive_issue",
+        mutation("unarchive_issue", True),
+    )
+    monkeypatch.setattr(
+        LinearMutations,
+        "create_project",
+        mutation("create_project", "project"),
+    )
+    monkeypatch.setattr(
+        LinearMutations,
+        "delete_project",
+        mutation("delete_project", True),
+    )
     monkeypatch.setattr(
         LinearMutations,
         "create_comment",
         mutation("create_comment", "comment"),
+    )
+    monkeypatch.setattr(
+        LinearMutations,
+        "update_comment",
+        mutation("update_comment", "comment"),
+    )
+    monkeypatch.setattr(
+        LinearMutations,
+        "delete_comment",
+        mutation("delete_comment", True),
     )
     monkeypatch.setattr(
         LinearMutations,
@@ -176,8 +216,16 @@ async def test_async_facade_delegates_every_query_and_mutation(
         assert await linear.get_viewer_async() == "viewer"
         assert await linear.create_issue_async(cast("Any", "create")) == "issue"
         assert await linear.update_issue_async("i", cast("Any", "update")) == "issue"
+        assert await linear.add_issue_label_async("i", "l") == "issue"
+        assert await linear.remove_issue_label_async("i", "l") == "issue"
         assert await linear.delete_issue_async("i") is True
+        assert await linear.archive_issue_async("i") is True
+        assert await linear.unarchive_issue_async("i") is True
+        assert await linear.create_project_async(cast("Any", "p")) == "project"
+        assert await linear.delete_project_async("p") is True
         assert await linear.create_comment_async("i", "body") == "comment"
+        assert await linear.update_comment_async("c", "body") == "comment"
+        assert await linear.delete_comment_async("c") is True
         assert (
             await linear.create_attachment_async(
                 cast(
@@ -223,11 +271,53 @@ async def test_async_facade_delegates_every_query_and_mutation(
         "get_viewer",
         "create_issue",
         "update_issue",
+        "add_issue_label",
+        "remove_issue_label",
         "delete_issue",
+        "archive_issue",
+        "unarchive_issue",
+        "create_project",
+        "delete_project",
         "create_comment",
+        "update_comment",
+        "delete_comment",
         "create_attachment",
         "create_issue_relation",
     ]
+
+
+async def test_async_upload_file_delegates(monkeypatch: Any) -> None:
+    calls: list[tuple[bytes, str, str, bool | None]] = []
+
+    async def upload_file(
+        _self: object,
+        content: bytes,
+        filename: str,
+        content_type: str,
+        *,
+        make_public: bool | None = None,
+        extra_headers: object = None,
+        put: object = None,
+    ) -> str:
+        assert extra_headers == {"X": "y"}
+        assert put is None
+        calls.append((content, filename, content_type, make_public))
+        return "asset-url"
+
+    monkeypatch.setattr(LinearMutations, "upload_file", upload_file)
+    async with LinearWorkflow("key") as linear:
+        assert (
+            await linear.upload_file_async(
+                b"abc",
+                "b.png",
+                "image/png",
+                make_public=True,
+                extra_headers={"X": "y"},
+            )
+            == "asset-url"
+        )
+
+    assert calls == [(b"abc", "b.png", "image/png", True)]
 
 
 def test_sync_wrappers_inherit_docstrings_without_wraps_binding() -> None:
@@ -270,10 +360,21 @@ def test_sync_wrappers_inherit_docstrings_without_wraps_binding() -> None:
         (LinearWorkflow.get_viewer, LinearQueries.get_viewer),
         (LinearWorkflow.create_issue, LinearMutations.create_issue),
         (LinearWorkflow.update_issue, LinearMutations.update_issue),
+        (LinearWorkflow.add_issue_label, LinearMutations.add_issue_label),
+        (LinearWorkflow.remove_issue_label, LinearMutations.remove_issue_label),
         (LinearWorkflow.delete_issue, LinearMutations.delete_issue),
+        (LinearWorkflow.archive_issue, LinearMutations.archive_issue),
+        (LinearWorkflow.unarchive_issue, LinearMutations.unarchive_issue),
+        (LinearWorkflow.create_project, LinearMutations.create_project),
+        (LinearWorkflow.delete_project, LinearMutations.delete_project),
         (LinearWorkflow.create_comment, LinearMutations.create_comment),
+        (LinearWorkflow.update_comment, LinearMutations.update_comment),
+        (LinearWorkflow.delete_comment, LinearMutations.delete_comment),
         (LinearWorkflow.create_attachment, LinearMutations.create_attachment),
+        (LinearWorkflow.upload_file, LinearMutations.upload_file),
         (LinearWorkflow.create_issue_label, LinearMutations.create_issue_label),
+        (LinearWorkflow.update_issue_label, LinearMutations.update_issue_label),
+        (LinearWorkflow.delete_issue_label, LinearMutations.delete_issue_label),
         (
             LinearWorkflow.find_or_create_issue_label,
             LinearMutations.find_or_create_issue_label,
@@ -354,6 +455,40 @@ def test_sync_attachment_and_relation_methods_delegate(
         ("create_attachment", attachment_input),
         ("create_issue_relation", relation_input),
     ]
+
+
+def test_sync_upload_file_delegates(monkeypatch: Any) -> None:
+    calls: list[tuple[bytes, str, str, bool | None]] = []
+
+    async def upload_file(
+        _self: object,
+        content: bytes,
+        filename: str,
+        content_type: str,
+        *,
+        make_public: bool | None = None,
+        extra_headers: object = None,
+        put: object = None,
+    ) -> str:
+        assert extra_headers == {"X": "y"}
+        assert put is None
+        calls.append((content, filename, content_type, make_public))
+        return "asset-url"
+
+    monkeypatch.setattr(LinearMutations, "upload_file", upload_file)
+    linear = LinearWorkflow("key")
+
+    assert (
+        linear.upload_file(
+            b"abc",
+            "b.png",
+            "image/png",
+            make_public=True,
+            extra_headers={"X": "y"},
+        )
+        == "asset-url"
+    )
+    assert calls == [(b"abc", "b.png", "image/png", True)]
 
 
 async def test_list_open_team_issues_applies_workflow_filter_and_order() -> None:

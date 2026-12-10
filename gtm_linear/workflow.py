@@ -3,12 +3,12 @@
 from __future__ import annotations
 
 import asyncio
-from collections.abc import AsyncIterator, Awaitable, Callable, Iterator
+from collections.abc import AsyncIterator, Awaitable, Callable, Iterator, Mapping
 from typing import TYPE_CHECKING, Any, Self, TypeVar
 
 from ._generated.ListIssues import PaginationOrderBy
 from .client import DEFAULT_TIMEOUT, LinearClient
-from .mutations import LinearMutations
+from .mutations import LinearMutations, StoragePut
 from .queries import LinearQueries
 
 if TYPE_CHECKING:
@@ -17,20 +17,27 @@ if TYPE_CHECKING:
     from ._generated.CreateAttachment import AttachmentCreateInput
     from ._generated.CreateIssue import IssueCreateInput
     from ._generated.CreateIssueRelation import IssueRelationCreateInput
+    from ._generated.CreateProject import ProjectCreateInput
+    from ._generated.ListComments import ListCommentsResultComments
     from ._generated.ListIssueComments import ListIssueCommentsResultIssueComments
+    from ._generated.ListIssueDetails import ListIssueDetailsResultIssues
     from ._generated.ListIssueLabels import ListIssueLabelsResultIssueLabels
     from ._generated.ListIssues import ListIssuesResultIssues
     from ._generated.ListWorkflowStates import ListWorkflowStatesResultWorkflowStates
     from ._generated.SearchIssues import SearchIssuesResultSearchIssues
     from ._generated.UpdateIssue import IssueUpdateInput
+    from ._generated.UpdateIssueLabel import IssueLabelUpdateInput
     from ._generated.fragments import (
         AttachmentFields,
         AttachmentLookupIssueFields,
         CommentFields,
+        CommentWithIssueFields,
+        IssueDetailFields,
         IssueFields,
         IssueLabelRefFields,
         IssueRelationFields,
         IssueSearchResultFields,
+        ProjectFields,
         ProjectRefFields,
         TeamFields,
         UserFields,
@@ -459,12 +466,20 @@ class LinearWorkflow:
         )
         return iter(self._run(self._collect(async_iterator)))
 
-    async def get_project_by_name_async(self, name: str) -> ProjectRefFields | None:
-        return await self._queries.get_project_by_name(name)
+    async def get_project_by_name_async(
+        self,
+        name: str,
+        team_id: str | None = None,
+    ) -> ProjectRefFields | None:
+        return await self._queries.get_project_by_name(name, team_id)
 
     @_sync_doc(LinearQueries.get_project_by_name)
-    def get_project_by_name(self, name: str) -> ProjectRefFields | None:
-        return self._run(self.get_project_by_name_async(name))
+    def get_project_by_name(
+        self,
+        name: str,
+        team_id: str | None = None,
+    ) -> ProjectRefFields | None:
+        return self._run(self.get_project_by_name_async(name, team_id))
 
     async def find_user_async(self, query: str) -> list[UserLookupFields]:
         return await self._queries.find_user(query)
@@ -505,16 +520,83 @@ class LinearWorkflow:
             include_archived=include_archived,
         )
 
+    async def list_comments_page_async(
+        self,
+        filter: dict[str, Any] | None = None,  # noqa: A002
+        first: int = 50,
+        after: str | None = None,
+        *,
+        include_archived: bool = False,
+    ) -> ListCommentsResultComments:
+        return await self._queries.list_comments_page(
+            filter,
+            first,
+            after,
+            include_archived=include_archived,
+        )
+
+    @_sync_doc(LinearQueries.list_comments_page)
+    def list_comments_page(
+        self,
+        filter: dict[str, Any] | None = None,  # noqa: A002
+        first: int = 50,
+        after: str | None = None,
+        *,
+        include_archived: bool = False,
+    ) -> ListCommentsResultComments:
+        return self._run(
+            self.list_comments_page_async(
+                filter,
+                first,
+                after,
+                include_archived=include_archived,
+            ),
+        )
+
+    def iter_comments_async(
+        self,
+        filter: dict[str, Any] | None = None,  # noqa: A002
+        *,
+        page_size: int = 50,
+        limit: int | None = None,
+        include_archived: bool = False,
+    ) -> AsyncIterator[CommentWithIssueFields]:
+        return self._queries.iter_comments(
+            filter,
+            page_size=page_size,
+            limit=limit,
+            include_archived=include_archived,
+        )
+
+    def iter_comments(
+        self,
+        filter: dict[str, Any] | None = None,  # noqa: A002
+        *,
+        page_size: int = 50,
+        limit: int | None = None,
+        include_archived: bool = False,
+    ) -> Iterator[CommentWithIssueFields]:
+        """Sync wrapper that materializes every page before yielding."""
+        async_iterator = self.iter_comments_async(
+            filter,
+            page_size=page_size,
+            limit=limit,
+            include_archived=include_archived,
+        )
+        return iter(self._run(self._collect(async_iterator)))
+
     async def list_issue_comments_page_async(
         self,
         issue_id: str,
         first: int = 50,
         after: str | None = None,
+        filter: dict[str, Any] | None = None,  # noqa: A002
     ) -> ListIssueCommentsResultIssueComments:
         return await self._queries.list_issue_comments_page(
             issue_id,
             first=first,
             after=after,
+            filter=filter,
         )
 
     @_sync_doc(LinearQueries.list_issues_page)
@@ -654,6 +736,82 @@ class LinearWorkflow:
         )
         return iter(self._run(self._collect(async_iterator)))
 
+    async def list_issue_details_page_async(
+        self,
+        filter: dict[str, Any] | None = None,  # noqa: A002
+        first: int = 50,
+        after: str | None = None,
+        order_by: PaginationOrderBy | None = None,
+        *,
+        include_archived: bool = False,
+    ) -> ListIssueDetailsResultIssues:
+        return await self._queries.list_issue_details_page(
+            filter,
+            first,
+            after,
+            order_by,
+            include_archived=include_archived,
+        )
+
+    @_sync_doc(LinearQueries.list_issue_details_page)
+    def list_issue_details_page(
+        self,
+        filter: dict[str, Any] | None = None,  # noqa: A002
+        first: int = 50,
+        after: str | None = None,
+        order_by: PaginationOrderBy | None = None,
+        *,
+        include_archived: bool = False,
+    ) -> ListIssueDetailsResultIssues:
+        return self._run(
+            self.list_issue_details_page_async(
+                filter,
+                first,
+                after,
+                order_by,
+                include_archived=include_archived,
+            ),
+        )
+
+    def iter_issue_details_async(
+        self,
+        filter: dict[str, Any] | None = None,  # noqa: A002
+        *,
+        page_size: int = 50,
+        limit: int | None = None,
+        order_by: PaginationOrderBy | None = None,
+        include_archived: bool = False,
+    ) -> AsyncIterator[IssueDetailFields]:
+        return self._queries.iter_issue_details(
+            filter,
+            page_size=page_size,
+            limit=limit,
+            order_by=order_by,
+            include_archived=include_archived,
+        )
+
+    def iter_issue_details(
+        self,
+        filter: dict[str, Any] | None = None,  # noqa: A002
+        *,
+        page_size: int = 50,
+        limit: int | None = None,
+        order_by: PaginationOrderBy | None = None,
+        include_archived: bool = False,
+    ) -> Iterator[IssueDetailFields]:
+        """Sync wrapper that materializes every page before yielding.
+
+        See :meth:`iter_issues` for the materialization caveat.
+        """
+        async_iterator = self.iter_issue_details_async(
+            filter,
+            page_size=page_size,
+            limit=limit,
+            order_by=order_by,
+            include_archived=include_archived,
+        )
+        return iter(self._run(self._collect(async_iterator)))
+
     def iter_team_issues_async(
         self,
         team_id: str,
@@ -733,19 +891,111 @@ class LinearWorkflow:
     def update_issue(self, issue_id: str, update: IssueUpdateInput) -> IssueFields:
         return self._run(self.update_issue_async(issue_id, update))
 
-    async def delete_issue_async(self, issue_id: str) -> bool:
-        return await self._mutations.delete_issue(issue_id)
+    async def add_issue_label_async(self, issue_id: str, label_id: str) -> IssueFields:
+        return await self._mutations.add_issue_label(issue_id, label_id)
+
+    @_sync_doc(LinearMutations.add_issue_label)
+    def add_issue_label(self, issue_id: str, label_id: str) -> IssueFields:
+        return self._run(self.add_issue_label_async(issue_id, label_id))
+
+    async def remove_issue_label_async(
+        self,
+        issue_id: str,
+        label_id: str,
+    ) -> IssueFields:
+        return await self._mutations.remove_issue_label(issue_id, label_id)
+
+    @_sync_doc(LinearMutations.remove_issue_label)
+    def remove_issue_label(self, issue_id: str, label_id: str) -> IssueFields:
+        return self._run(self.remove_issue_label_async(issue_id, label_id))
+
+    async def delete_attachment_async(self, attachment_id: str) -> bool:
+        return await self._mutations.delete_attachment(attachment_id)
+
+    @_sync_doc(LinearMutations.delete_attachment)
+    def delete_attachment(self, attachment_id: str) -> bool:
+        return self._run(self.delete_attachment_async(attachment_id))
+
+    async def delete_issue_async(
+        self,
+        issue_id: str,
+        *,
+        permanently_delete: bool | None = None,
+    ) -> bool:
+        return await self._mutations.delete_issue(
+            issue_id,
+            permanently_delete=permanently_delete,
+        )
 
     @_sync_doc(LinearMutations.delete_issue)
-    def delete_issue(self, issue_id: str) -> bool:
-        return self._run(self.delete_issue_async(issue_id))
+    def delete_issue(
+        self,
+        issue_id: str,
+        *,
+        permanently_delete: bool | None = None,
+    ) -> bool:
+        return self._run(
+            self.delete_issue_async(issue_id, permanently_delete=permanently_delete),
+        )
 
-    async def create_comment_async(self, issue_id: str, body: str) -> CommentFields:
-        return await self._mutations.create_comment(issue_id, body)
+    async def archive_issue_async(self, issue_id: str) -> bool:
+        return await self._mutations.archive_issue(issue_id)
+
+    @_sync_doc(LinearMutations.archive_issue)
+    def archive_issue(self, issue_id: str) -> bool:
+        return self._run(self.archive_issue_async(issue_id))
+
+    async def unarchive_issue_async(self, issue_id: str) -> bool:
+        return await self._mutations.unarchive_issue(issue_id)
+
+    @_sync_doc(LinearMutations.unarchive_issue)
+    def unarchive_issue(self, issue_id: str) -> bool:
+        return self._run(self.unarchive_issue_async(issue_id))
+
+    async def create_project_async(self, input_: ProjectCreateInput) -> ProjectFields:
+        return await self._mutations.create_project(input_)
+
+    @_sync_doc(LinearMutations.create_project)
+    def create_project(self, input_: ProjectCreateInput) -> ProjectFields:
+        return self._run(self.create_project_async(input_))
+
+    async def delete_project_async(self, project_id: str) -> bool:
+        return await self._mutations.delete_project(project_id)
+
+    @_sync_doc(LinearMutations.delete_project)
+    def delete_project(self, project_id: str) -> bool:
+        return self._run(self.delete_project_async(project_id))
+
+    async def create_comment_async(
+        self,
+        issue_id: str,
+        body: str,
+        parent_id: str | None = None,
+    ) -> CommentFields:
+        return await self._mutations.create_comment(issue_id, body, parent_id)
 
     @_sync_doc(LinearMutations.create_comment)
-    def create_comment(self, issue_id: str, body: str) -> CommentFields:
-        return self._run(self.create_comment_async(issue_id, body))
+    def create_comment(
+        self,
+        issue_id: str,
+        body: str,
+        parent_id: str | None = None,
+    ) -> CommentFields:
+        return self._run(self.create_comment_async(issue_id, body, parent_id))
+
+    async def update_comment_async(self, comment_id: str, body: str) -> CommentFields:
+        return await self._mutations.update_comment(comment_id, body)
+
+    @_sync_doc(LinearMutations.update_comment)
+    def update_comment(self, comment_id: str, body: str) -> CommentFields:
+        return self._run(self.update_comment_async(comment_id, body))
+
+    async def delete_comment_async(self, comment_id: str) -> bool:
+        return await self._mutations.delete_comment(comment_id)
+
+    @_sync_doc(LinearMutations.delete_comment)
+    def delete_comment(self, comment_id: str) -> bool:
+        return self._run(self.delete_comment_async(comment_id))
 
     async def find_or_create_issue_label_async(
         self,
@@ -785,6 +1035,28 @@ class LinearWorkflow:
     ) -> IssueLabelRefFields:
         return self._run(self.create_issue_label_async(team_id, name, color))
 
+    async def update_issue_label_async(
+        self,
+        label_id: str,
+        input_: IssueLabelUpdateInput,
+    ) -> IssueLabelRefFields:
+        return await self._mutations.update_issue_label(label_id, input_)
+
+    @_sync_doc(LinearMutations.update_issue_label)
+    def update_issue_label(
+        self,
+        label_id: str,
+        input_: IssueLabelUpdateInput,
+    ) -> IssueLabelRefFields:
+        return self._run(self.update_issue_label_async(label_id, input_))
+
+    async def delete_issue_label_async(self, label_id: str) -> bool:
+        return await self._mutations.delete_issue_label(label_id)
+
+    @_sync_doc(LinearMutations.delete_issue_label)
+    def delete_issue_label(self, label_id: str) -> bool:
+        return self._run(self.delete_issue_label_async(label_id))
+
     async def create_attachment_async(
         self,
         input_: AttachmentCreateInput,
@@ -794,6 +1066,47 @@ class LinearWorkflow:
     @_sync_doc(LinearMutations.create_attachment)
     def create_attachment(self, input_: AttachmentCreateInput) -> AttachmentFields:
         return self._run(self.create_attachment_async(input_))
+
+    async def upload_file_async(
+        self,
+        content: bytes,
+        filename: str,
+        content_type: str,
+        *,
+        make_public: bool | None = None,
+        extra_headers: Mapping[str, str] | None = None,
+        put: StoragePut | None = None,
+    ) -> str:
+        return await self._mutations.upload_file(
+            content,
+            filename,
+            content_type,
+            make_public=make_public,
+            extra_headers=extra_headers,
+            put=put,
+        )
+
+    @_sync_doc(LinearMutations.upload_file)
+    def upload_file(
+        self,
+        content: bytes,
+        filename: str,
+        content_type: str,
+        *,
+        make_public: bool | None = None,
+        extra_headers: Mapping[str, str] | None = None,
+        put: StoragePut | None = None,
+    ) -> str:
+        return self._run(
+            self.upload_file_async(
+                content,
+                filename,
+                content_type,
+                make_public=make_public,
+                extra_headers=extra_headers,
+                put=put,
+            ),
+        )
 
     async def create_issue_relation_async(
         self,

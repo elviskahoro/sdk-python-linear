@@ -33,10 +33,19 @@ from ._generated.FindIssuesByAttachmentUrl import (
     FindIssuesByAttachmentUrlResultIssues,
     FindIssuesByAttachmentUrlVariables,
 )
+from ._generated.GetComment import (
+    DOCUMENT as GET_COMMENT,
+    GetCommentResult,
+)
 from ._generated.GetIssue import (
     DOCUMENT as GET_ISSUE,
     GetIssueResult,
     GetIssueVariables,
+)
+from ._generated.GetIssueStateLabels import (
+    DOCUMENT as GET_ISSUE_STATE_LABELS,
+    GetIssueStateLabelsResult,
+    GetIssueStateLabelsVariables,
 )
 from ._generated.GetTeam import (
     DOCUMENT as GET_TEAM,
@@ -57,6 +66,18 @@ from ._generated.GetViewer import (
     DOCUMENT as GET_VIEWER,
     GetViewerResult,
 )
+from ._generated.ListCommentChildren import (
+    DOCUMENT as LIST_COMMENT_CHILDREN,
+    ListCommentChildrenResult,
+    ListCommentChildrenResultCommentChildren,
+    ListCommentChildrenVariables,
+)
+from ._generated.ListComments import (
+    DOCUMENT as LIST_COMMENTS,
+    ListCommentsResult,
+    ListCommentsResultComments,
+    ListCommentsVariables,
+)
 from ._generated.ListIssueAttachments import (
     DOCUMENT as LIST_ISSUE_ATTACHMENTS,
     ListIssueAttachmentsResult,
@@ -68,6 +89,13 @@ from ._generated.ListIssueComments import (
     ListIssueCommentsResult,
     ListIssueCommentsResultIssueComments,
     ListIssueCommentsVariables,
+)
+from ._generated.ListIssueDetails import (
+    DOCUMENT as LIST_ISSUE_DETAILS,
+    ListIssueDetailsResult,
+    ListIssueDetailsResultIssues,
+    ListIssueDetailsVariables,
+    PaginationOrderBy as DetailsOrderBy,
 )
 from ._generated.ListIssueInverseRelations import (
     DOCUMENT as LIST_ISSUE_INVERSE_RELATIONS,
@@ -110,9 +138,11 @@ from ._generated.SearchIssues import (
 )
 from ._generated.fragments import (
     AttachmentLookupIssueFields,
+    CommentWithIssueFields,
     IssueContextAttachmentFields,
     IssueContextCommentFields,
     IssueContextRelationFields,
+    IssueDetailFields,
     IssueSearchResultFields,
     WorkflowStateFields,
 )
@@ -144,6 +174,7 @@ if TYPE_CHECKING:
     from ._generated.fragments import (
         IssueFields,
         IssueLabelRefFields,
+        IssueStateLabelsFields,
         ProjectRefFields,
         TeamFields,
         UserFields,
@@ -196,6 +227,162 @@ class LinearQueries:
             return None
         return GetIssueResult.model_validate(data).issue
 
+    async def get_issue_state_and_labels(
+        self,
+        issue_id: str,
+    ) -> IssueStateLabelsFields | None:
+        """Fetch an issue's workflow state and labels in a single request.
+
+        Labels are the first page Linear returns (up to 50).
+
+        Args:
+            issue_id: The Linear issue ID or identifier (for example ``ENG-123``).
+
+        Returns:
+            The issue's id, identifier, ``state`` and ``labels.nodes``, or None
+            if it does not exist.
+        """
+        try:
+            data = await self._client.execute_async(
+                GET_ISSUE_STATE_LABELS,
+                dump_variables(GetIssueStateLabelsVariables(id=issue_id)),
+            )
+        except LinearGraphQLError as exc:
+            # Same not-found translation as ``get_issue``.
+            if any(looks_like_not_found(e) for e in exc.errors):
+                return None
+            raise
+        if not data.get("issue"):
+            return None
+        return GetIssueStateLabelsResult.model_validate(data).issue
+
+    async def get_comment(self, comment_id: str) -> CommentWithIssueFields | None:
+        """Fetch a comment by id with its parent issue; ``None`` if not found."""
+        try:
+            data = await self._client.execute_async(
+                GET_COMMENT,
+                {"id": comment_id},
+            )
+        except LinearGraphQLError as exc:
+            if any(looks_like_not_found(e) for e in exc.errors):
+                return None
+            raise
+        if not data.get("comment"):
+            return None
+        return GetCommentResult.model_validate(data).comment
+
+    async def list_comment_children_page(
+        self,
+        comment_id: str,
+        first: int = 50,
+        after: str | None = None,
+        *,
+        include_archived: bool = False,
+    ) -> ListCommentChildrenResultCommentChildren:
+        """Fetch one cursor page of a comment's replies.
+
+        A missing comment produces a valid empty page.
+        """
+        try:
+            data = await self._client.execute_async(
+                LIST_COMMENT_CHILDREN,
+                dump_variables(
+                    ListCommentChildrenVariables(
+                        id=comment_id,
+                        first=first,
+                        after=after,
+                        include_archived=include_archived,
+                    ),
+                ),
+            )
+        except LinearGraphQLError as exc:
+            if any(looks_like_not_found(e) for e in exc.errors):
+                return ListCommentChildrenResultCommentChildren.model_validate(
+                    _empty_page_payload(),
+                )
+            raise
+        if data.get("comment") is None and "comment" in data:
+            return ListCommentChildrenResultCommentChildren.model_validate(
+                _empty_page_payload(),
+            )
+        return ListCommentChildrenResult.model_validate(data).comment.children
+
+    def iter_comment_children(
+        self,
+        comment_id: str,
+        *,
+        page_size: int = 50,
+        limit: int | None = None,
+        include_archived: bool = False,
+    ) -> AsyncIterator[IssueContextCommentFields]:
+        """Iterate every reply to a comment, following cursors automatically."""
+        validate_pagination_options(page_size, limit)
+
+        async def fetch(cursor: str | None) -> ListCommentChildrenResultCommentChildren:
+            return await self.list_comment_children_page(
+                comment_id,
+                first=page_size,
+                after=cursor,
+                include_archived=include_archived,
+            )
+
+        return paginate(fetch, limit=limit)
+
+    async def list_comments_page(
+        self,
+        filter: dict[str, Any] | None = None,  # noqa: A002
+        first: int = 50,
+        after: str | None = None,
+        *,
+        include_archived: bool = False,
+    ) -> ListCommentsResultComments:
+        """Fetch one page of comments across the whole workspace.
+
+        Args:
+            filter: A Linear ``CommentFilter`` as a plain ``dict[str, Any]``, e.g.
+                ``{"body": {"contains": email_id}}``, applied server-side.
+            first: Page size.
+            after: Cursor from a previous page's ``page_info.end_cursor``.
+            include_archived: Whether to include archived comments.
+
+        Returns:
+            The page; each node carries its parent ``issue`` (``id``,
+            ``identifier``, ``title``, ``url``).
+        """
+        data = await self._client.execute_async(
+            LIST_COMMENTS,
+            dump_variables(
+                ListCommentsVariables(
+                    filter=filter,
+                    first=first,
+                    after=after,
+                    include_archived=include_archived,
+                ),
+            ),
+        )
+        return ListCommentsResult.model_validate(data).comments
+
+    def iter_comments(
+        self,
+        filter: dict[str, Any] | None = None,  # noqa: A002
+        *,
+        page_size: int = 50,
+        limit: int | None = None,
+        include_archived: bool = False,
+    ) -> AsyncIterator[CommentWithIssueFields]:
+        """Iterate workspace-wide comments matching a ``CommentFilter``."""
+        validate_pagination_options(page_size, limit)
+
+        async def fetch(cursor: str | None) -> ListCommentsResultComments:
+            return await self.list_comments_page(
+                filter,
+                first=page_size,
+                after=cursor,
+                include_archived=include_archived,
+            )
+
+        return paginate(fetch, limit=limit)
+
     async def list_issue_comments_page(
         self,
         issue_id: str,
@@ -203,6 +390,7 @@ class LinearQueries:
         after: str | None = None,
         *,
         include_archived: bool = False,
+        filter: dict[str, Any] | None = None,  # noqa: A002
     ) -> ListIssueCommentsResultIssueComments:
         """Fetch one cursor page of issue comments, including author context.
 
@@ -211,6 +399,8 @@ class LinearQueries:
             first: Maximum comments to return.
             after: Cursor from a previous page's ``page_info.end_cursor``.
             include_archived: Whether to include archived comments.
+            filter: A Linear ``CommentFilter`` as a plain ``dict[str, Any]``, e.g.
+                ``{"body": {"contains": "deploy"}}``, applied server-side.
 
         Returns:
             The page with typed comment nodes and cursor metadata. A missing issue
@@ -225,6 +415,7 @@ class LinearQueries:
                         first=first,
                         after=after,
                         include_archived=include_archived,
+                        filter=filter,
                     ),
                 ),
             )
@@ -254,8 +445,12 @@ class LinearQueries:
         page_size: int = 50,
         limit: int | None = None,
         include_archived: bool = False,
+        filter: dict[str, Any] | None = None,  # noqa: A002
     ) -> AsyncIterator[IssueContextCommentFields]:
-        """Iterate every comment on an issue, following cursors automatically."""
+        """Iterate every comment on an issue, following cursors automatically.
+
+        ``filter`` is a ``CommentFilter`` dict applied server-side.
+        """
         validate_pagination_options(page_size, limit)
 
         async def fetch(cursor: str | None) -> ListIssueCommentsResultIssueComments:
@@ -264,6 +459,7 @@ class LinearQueries:
                 first=page_size,
                 after=cursor,
                 include_archived=include_archived,
+                filter=filter,
             )
 
         return paginate(fetch, limit=limit)
@@ -490,7 +686,11 @@ class LinearQueries:
             filter: A Linear ``IssueFilter`` as a plain ``dict[str, Any]``, e.g.
                 ``{"team": {"id": {"eq": team_id}}}``. Pass GraphQL wire keys
                 unchanged (for example, ``in`` and ``nin``); Linear validates the
-                full filter grammar server-side.
+                full filter grammar server-side. Title, label, attachment and
+                creator filters are all plain dict entries, e.g.
+                ``{"title": {"containsIgnoreCase": "invoice"},
+                "labels": {"some": {"name": {"eq": "inbox"}}},
+                "attachments": {"some": {"url": {"eq": url}}}}``.
             first: Page size.
             after: Cursor from a previous page's ``page_info.end_cursor``.
             order_by: Sort field.
@@ -516,6 +716,74 @@ class LinearQueries:
             dump_variables(variables),
         )
         return ListIssuesResult.model_validate(data).issues
+
+    async def list_issue_details_page(
+        self,
+        filter: dict[str, Any] | None = None,  # noqa: A002
+        first: int = 50,
+        after: str | None = None,
+        order_by: PaginationOrderBy | None = None,
+        *,
+        include_archived: bool = False,
+    ) -> ListIssueDetailsResultIssues:
+        """List a page of issues with labels, attachments and lifecycle timestamps.
+
+        Like :meth:`list_issues_page`, but each node also carries ``labels``
+        (``id``, ``name``), ``attachments`` (``id``, ``url``), and
+        ``created_at`` / ``completed_at`` / ``canceled_at`` / ``archived_at``,
+        all in one request.
+
+        Args:
+            filter: A Linear ``IssueFilter`` as a plain ``dict[str, Any]``.
+            first: Page size.
+            after: Cursor from a previous page's ``page_info.end_cursor``.
+            order_by: Sort field.
+            include_archived: Whether to include archived issues.
+
+        Returns:
+            The page: ``.nodes`` and ``.page_info``.
+        """
+        variables = ListIssueDetailsVariables(
+            filter=filter,
+            first=first,
+            after=after,
+            include_archived=include_archived,
+        )
+        if order_by is not None:
+            variables.order_by = DetailsOrderBy(order_by.value)
+
+        data = await self._client.execute_async(
+            LIST_ISSUE_DETAILS,
+            dump_variables(variables),
+        )
+        return ListIssueDetailsResult.model_validate(data).issues
+
+    def iter_issue_details(
+        self,
+        filter: dict[str, Any] | None = None,  # noqa: A002
+        *,
+        page_size: int = 50,
+        limit: int | None = None,
+        order_by: PaginationOrderBy | None = None,
+        include_archived: bool = False,
+    ) -> AsyncIterator[IssueDetailFields]:
+        """Iterate issues with labels, attachments and lifecycle timestamps.
+
+        Same as :meth:`iter_issues`, but selects the extra fields described in
+        :meth:`list_issue_details_page` so no per-issue follow-up is needed.
+        """
+        validate_pagination_options(page_size, limit)
+
+        async def fetch(cursor: str | None) -> ListIssueDetailsResultIssues:
+            return await self.list_issue_details_page(
+                filter,
+                first=page_size,
+                after=cursor,
+                order_by=order_by,
+                include_archived=include_archived,
+            )
+
+        return paginate(fetch, limit=limit)
 
     async def list_workflow_states_page(
         self,
@@ -904,18 +1172,29 @@ class LinearQueries:
         async with aclosing(issues):
             return [issue async for issue in issues]
 
-    async def get_project_by_name(self, name: str) -> ProjectRefFields | None:
+    async def get_project_by_name(
+        self,
+        name: str,
+        team_id: str | None = None,
+    ) -> ProjectRefFields | None:
         """Fetch a project by name (case-insensitive).
+
+        Args:
+            name: Project name.
+            team_id: When given, only projects accessible to this team match.
 
         Returns:
             The project, or None if none matches. Project names are not unique;
             when several match, Linear's first result is returned.
         """
+        project_filter: dict[str, Any] = {"name": {"eqIgnoreCase": name}}
+        if team_id is not None:
+            project_filter["accessibleTeams"] = {"id": {"eq": team_id}}
         data = await self._client.execute_async(
             RESOLVE_PROJECT,
             dump_variables(
                 CliResolveProjectVariables(
-                    filter={"name": {"eqIgnoreCase": name}},
+                    filter=project_filter,
                 ),
             ),
         )

@@ -11,6 +11,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Dev-only: CodSpeed benchmarks in `tests/benchmarks/` (pytest-codspeed) and
   the `.github/workflows/codspeed.yml` workflow that runs them on pull
   requests and pushes to `main`.
+- `get_project_by_name` takes an optional `team_id` to scope the match to a team (#335).
+
+## [0.13.0] - 2026-12-10
+
+## [0.12.0] - 2026-12-05
+
+### Added
+
+- `update_comment(comment_id, body)` and `delete_comment(comment_id)` on
+  `LinearMutations` and `LinearWorkflow` (`commentUpdate` / `commentDelete`).
+- `LinearQueries.get_comment(comment_id)` returns a comment with its parent
+  issue, author, and parent comment id (`None` when missing).
+- `LinearQueries.list_comment_children_page` and `iter_comment_children` page
+  a comment's replies.
 
 ## [0.11.0] - 2026-11-29
 

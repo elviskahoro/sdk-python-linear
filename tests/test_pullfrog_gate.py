@@ -192,16 +192,6 @@ def _check(mode: str, stdin: str) -> subprocess.CompletedProcess[str]:
     )
 
 
-def test_workflow_uses_shared_checks() -> None:
-    wf_path = GATE.parent.parent / ".rwx" / "pullfrog.yml"
-    if not wf_path.exists():
-        pytest.skip(".rwx is excluded from the CI container (ci/main.py EXCLUDE)")
-    wf = wf_path.read_text()
-    assert "check-attempts" in wf
-    assert "check-verdict" in wf
-    assert "tee -a /dev/stderr" in wf
-
-
 @needs_node
 @pytest.mark.parametrize(
     ("table", "ok"),

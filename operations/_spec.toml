@@ -44,6 +44,16 @@ fields = ["id", "body", "url", "createdAt"]
 [fragments.IssueContextCommentFields.expand]
 user = "UserFields"
 externalUser = ["id", "displayName", "name", "email"]
+parent = ["id"]
+
+[fragments.CommentWithIssueFields]
+on = "Comment"
+fields = ["id", "body", "url", "createdAt", "updatedAt"]
+[fragments.CommentWithIssueFields.expand]
+user = "UserFields"
+externalUser = ["id", "displayName", "name", "email"]
+issue = ["id", "identifier", "title", "url"]
+parent = ["id"]
 
 [fragments.IssueContextAttachmentFields]
 on = "Attachment"
@@ -68,6 +78,12 @@ fields = [
   "metadata",
 ]
 
+[fragments.UploadFileFields]
+on = "UploadFile"
+fields = ["assetUrl", "contentType", "filename", "size", "uploadUrl"]
+[fragments.UploadFileFields.expand]
+headers = ["key", "value"]
+
 [fragments.AttachmentLookupIssueFields]
 on = "Issue"
 fields = ["id", "identifier", "title", "url", "createdAt"]
@@ -90,6 +106,38 @@ fields = ["id", "identifier", "title", "description", "url", "priority"]
 state = ["id", "name", "type"]
 assignee = "UserFields"
 project = ["id", "name"]
+
+[fragments.AttachmentRefFields]
+on = "Attachment"
+fields = ["id", "url"]
+
+[fragments.IssueDetailFields]
+on = "Issue"
+fields = [
+  "id",
+  "identifier",
+  "title",
+  "description",
+  "url",
+  "priority",
+  "createdAt",
+  "completedAt",
+  "canceledAt",
+  "archivedAt",
+]
+[fragments.IssueDetailFields.expand]
+state = ["id", "name", "type"]
+assignee = "UserFields"
+project = ["id", "name"]
+labels = "IssueLabelRefFields"
+attachments = "AttachmentRefFields"
+
+[fragments.IssueStateLabelsFields]
+on = "Issue"
+fields = ["id", "identifier"]
+[fragments.IssueStateLabelsFields.expand]
+state = ["id", "name"]
+labels = "IssueLabelRefFields"
 
 [fragments.IssueSearchResultFields]
 on = "IssueSearchResult"
@@ -135,6 +183,13 @@ fragment = "IssueFields"
 variables = { id = "String!" }
 arguments = { id = "$id" }
 
+[operations.GetIssueStateLabels]
+kind = "query"
+root = "issue"
+fragment = "IssueStateLabelsFields"
+variables = { id = "String!" }
+arguments = { id = "$id" }
+
 [operations.GetTeam]
 kind = "query"
 root = "team"
@@ -166,6 +221,13 @@ fragment = "UserFields"
 kind = "query"
 root = "issues"
 fragment = "IssueFields"
+variables = { filter = "IssueFilter", first = "Int!", after = "String", orderBy = "PaginationOrderBy", includeArchived = "Boolean!" }
+arguments = { filter = "$filter", first = "$first", after = "$after", orderBy = "$orderBy", includeArchived = "$includeArchived" }
+
+[operations.ListIssueDetails]
+kind = "query"
+root = "issues"
+fragment = "IssueDetailFields"
 variables = { filter = "IssueFilter", first = "Int!", after = "String", orderBy = "PaginationOrderBy", includeArchived = "Boolean!" }
 arguments = { filter = "$filter", first = "$first", after = "$after", orderBy = "$orderBy", includeArchived = "$includeArchived" }
 
@@ -211,9 +273,61 @@ fragment = "IssueFields"
 variables = { id = "String!", input = "IssueUpdateInput!" }
 arguments = { id = "$id", input = "$input" }
 
+[operations.UpdateIssueStateLabels]
+kind = "mutation"
+root = "issueUpdate"
+fragment = "IssueStateLabelsFields"
+variables = { id = "String!", input = "IssueUpdateInput!" }
+arguments = { id = "$id", input = "$input" }
+
+[operations.AddIssueLabel]
+kind = "mutation"
+root = "issueAddLabel"
+fragment = "IssueFields"
+variables = { id = "String!", labelId = "String!" }
+arguments = { id = "$id", labelId = "$labelId" }
+
+[operations.RemoveIssueLabel]
+kind = "mutation"
+root = "issueRemoveLabel"
+fragment = "IssueFields"
+variables = { id = "String!", labelId = "String!" }
+arguments = { id = "$id", labelId = "$labelId" }
+
 [operations.DeleteIssue]
 kind = "mutation"
 root = "issueDelete"
+variables = { id = "String!", permanentlyDelete = "Boolean" }
+arguments = { id = "$id", permanentlyDelete = "$permanentlyDelete" }
+
+[operations.ArchiveIssue]
+kind = "mutation"
+root = "issueArchive"
+variables = { id = "String!" }
+arguments = { id = "$id" }
+
+[operations.UnarchiveIssue]
+kind = "mutation"
+root = "issueUnarchive"
+variables = { id = "String!" }
+arguments = { id = "$id" }
+
+[operations.CreateProject]
+kind = "mutation"
+root = "projectCreate"
+fragment = "ProjectFields"
+variables = { input = "ProjectCreateInput!" }
+arguments = { input = "$input" }
+
+[operations.DeleteProject]
+kind = "mutation"
+root = "projectDelete"
+variables = { id = "String!" }
+arguments = { id = "$id" }
+
+[operations.DeleteAttachment]
+kind = "mutation"
+root = "attachmentDelete"
 variables = { id = "String!" }
 arguments = { id = "$id" }
 
@@ -224,6 +338,19 @@ fragment = "CommentFields"
 variables = { input = "CommentCreateInput!" }
 arguments = { input = "$input" }
 
+[operations.UpdateComment]
+kind = "mutation"
+root = "commentUpdate"
+fragment = "CommentFields"
+variables = { id = "String!", input = "CommentUpdateInput!" }
+arguments = { id = "$id", input = "$input" }
+
+[operations.DeleteComment]
+kind = "mutation"
+root = "commentDelete"
+variables = { id = "String!" }
+arguments = { id = "$id" }
+
 [operations.CreateIssueLabel]
 kind = "mutation"
 root = "issueLabelCreate"
@@ -231,12 +358,32 @@ fragment = "IssueLabelRefFields"
 variables = { input = "IssueLabelCreateInput!" }
 arguments = { input = "$input" }
 
+[operations.UpdateIssueLabel]
+kind = "mutation"
+root = "issueLabelUpdate"
+fragment = "IssueLabelRefFields"
+variables = { id = "String!", input = "IssueLabelUpdateInput!" }
+arguments = { id = "$id", input = "$input" }
+
+[operations.DeleteIssueLabel]
+kind = "mutation"
+root = "issueLabelDelete"
+variables = { id = "String!" }
+arguments = { id = "$id" }
+
 [operations.CreateAttachment]
 kind = "mutation"
 root = "attachmentCreate"
 fragment = "AttachmentFields"
 variables = { input = "AttachmentCreateInput!" }
 arguments = { input = "$input" }
+
+[operations.FileUpload]
+kind = "mutation"
+root = "fileUpload"
+fragment = "UploadFileFields"
+variables = { contentType = "String!", filename = "String!", size = "Int!", makePublic = "Boolean" }
+arguments = { contentType = "$contentType", filename = "$filename", size = "$size", makePublic = "$makePublic" }
 
 [operations.CreateIssueRelation]
 kind = "mutation"
@@ -248,10 +395,34 @@ arguments = { input = "$input" }
 [operations.ListIssueComments]
 kind = "query"
 root = "issue"
-variables = { id = "String!", first = "Int!", after = "String", includeArchived = "Boolean!" }
+variables = { id = "String!", first = "Int!", after = "String", includeArchived = "Boolean!", filter = "CommentFilter" }
 arguments = { id = "$id" }
 [operations.ListIssueComments.connection]
 field = "comments"
+fragment = "IssueContextCommentFields"
+arguments = { first = "$first", after = "$after", includeArchived = "$includeArchived", filter = "$filter" }
+
+[operations.ListComments]
+kind = "query"
+root = "comments"
+fragment = "CommentWithIssueFields"
+variables = { filter = "CommentFilter", first = "Int!", after = "String", includeArchived = "Boolean!" }
+arguments = { filter = "$filter", first = "$first", after = "$after", includeArchived = "$includeArchived" }
+
+[operations.GetComment]
+kind = "query"
+root = "comment"
+fragment = "CommentWithIssueFields"
+variables = { id = "String!" }
+arguments = { id = "$id" }
+
+[operations.ListCommentChildren]
+kind = "query"
+root = "comment"
+variables = { id = "String!", first = "Int!", after = "String", includeArchived = "Boolean!" }
+arguments = { id = "$id" }
+[operations.ListCommentChildren.connection]
+field = "children"
 fragment = "IssueContextCommentFields"
 arguments = { first = "$first", after = "$after", includeArchived = "$includeArchived" }
 

@@ -18,11 +18,15 @@ from ._generated.CreateIssueRelation import (
     IssueRelationCreateInput,
     IssueRelationType,
 )
+from ._generated.CreateProject import ProjectCreateInput
 from ._generated.ListIssueAttachments import (
     ListIssueAttachmentsResultIssueAttachments as IssueAttachmentConnection,
 )
 from ._generated.ListIssueComments import (
     ListIssueCommentsResultIssueComments as IssueCommentConnection,
+)
+from ._generated.ListIssueDetails import (
+    ListIssueDetailsResultIssues as IssueDetailConnection,
 )
 from ._generated.ListIssueInverseRelations import (
     ListIssueInverseRelationsResultIssueInverseRelations as IssueInverseRelationConnection,
@@ -41,6 +45,7 @@ from ._generated.SearchIssues import (
     SearchIssuesResultSearchIssues as IssueSearchConnection,
 )
 from ._generated.UpdateIssue import IssueUpdateInput
+from ._generated.UpdateIssueLabel import IssueLabelUpdateInput
 from ._generated.fragments import (
     AttachmentFields as Attachment,
     AttachmentLookupIssueFields as AttachmentLookupIssue,
@@ -48,10 +53,12 @@ from ._generated.fragments import (
     IssueContextAttachmentFields as IssueContextAttachment,
     IssueContextCommentFields as IssueContextComment,
     IssueContextRelationFields as IssueContextRelation,
+    IssueDetailFields as IssueDetail,
     IssueFields as Issue,
     IssueLabelRefFields as IssueLabel,
     IssueRelationFields as IssueRelation,
     IssueSearchResultFields as IssueSearchResult,
+    IssueStateLabelsFields as IssueStateLabels,
     PageInfoFields as PageInfo,
     ProjectRefFields as ProjectRef,
     TeamFields as Team,
@@ -63,6 +70,7 @@ from .client import LinearClient
 from .exceptions import (
     LinearAPIError,
     LinearPaginationError,
+    LinearStorageError,
     LinearWorkflowStateLookupError,
 )
 from .models import LinearModel
@@ -89,15 +97,19 @@ __all__ = [
     "IssueContextComment",
     "IssueContextRelation",
     "IssueCreateInput",
+    "IssueDetail",
+    "IssueDetailConnection",
     "IssueInverseRelationConnection",
     "IssueLabel",
     "IssueLabelCreateInput",
+    "IssueLabelUpdateInput",
     "IssueRelation",
     "IssueRelationConnection",
     "IssueRelationCreateInput",
     "IssueRelationType",
     "IssueSearchConnection",
     "IssueSearchResult",
+    "IssueStateLabels",
     "IssueUpdateInput",
     "LinearAPIError",
     "LinearClient",
@@ -105,10 +117,12 @@ __all__ = [
     "LinearMutations",
     "LinearPaginationError",
     "LinearQueries",
+    "LinearStorageError",
     "LinearWorkflow",
     "LinearWorkflowStateLookupError",
     "PageInfo",
     "PaginationOrderBy",
+    "ProjectCreateInput",
     "ProjectRef",
     "Team",
     "User",

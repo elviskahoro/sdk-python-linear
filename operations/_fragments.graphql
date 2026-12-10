@@ -48,6 +48,33 @@ fragment IssueContextCommentFields on Comment {
     name
     email
   }
+  parent {
+    id
+  }
+}
+
+fragment CommentWithIssueFields on Comment {
+  id
+  body
+  url
+  createdAt
+  updatedAt
+  user { ...UserFields }
+  externalUser {
+    id
+    displayName
+    name
+    email
+  }
+  issue {
+    id
+    identifier
+    title
+    url
+  }
+  parent {
+    id
+  }
 }
 
 fragment IssueContextAttachmentFields on Attachment {
@@ -86,6 +113,18 @@ fragment AttachmentFields on Attachment {
   title
   url
   metadata
+}
+
+fragment UploadFileFields on UploadFile {
+  assetUrl
+  contentType
+  filename
+  size
+  uploadUrl
+  headers {
+    key
+    value
+  }
 }
 
 fragment AttachmentLookupIssueFields on Issue {
@@ -134,6 +173,46 @@ fragment IssueFields on Issue {
     id
     name
   }
+}
+
+fragment AttachmentRefFields on Attachment {
+  id
+  url
+}
+
+fragment IssueDetailFields on Issue {
+  id
+  identifier
+  title
+  description
+  url
+  priority
+  createdAt
+  completedAt
+  canceledAt
+  archivedAt
+  state {
+    id
+    name
+    type
+  }
+  assignee { ...UserFields }
+  project {
+    id
+    name
+  }
+  labels { nodes { ...IssueLabelRefFields } }
+  attachments { nodes { ...AttachmentRefFields } }
+}
+
+fragment IssueStateLabelsFields on Issue {
+  id
+  identifier
+  state {
+    id
+    name
+  }
+  labels { nodes { ...IssueLabelRefFields } }
 }
 
 fragment IssueSearchResultFields on IssueSearchResult {

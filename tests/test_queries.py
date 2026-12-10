@@ -510,6 +510,32 @@ async def test_list_issues_page_accepts_documented_mapping_filter() -> None:
     assert body["variables"]["filter"] == documented_filter
 
 
+async def test_list_issues_page_passes_title_label_attachment_filters() -> None:
+    flt = {
+        "title": {"containsIgnoreCase": "invoice"},
+        "creator": {"email": {"eq": "a@example.com"}},
+        "labels": {"some": {"name": {"in": ["inbox", "mail"]}}},
+        "attachments": {"some": {"url": {"eq": "https://x.test/1"}}},
+    }
+    with respx.mock:
+        route = respx.post(API_URL).mock(
+            return_value=httpx.Response(
+                200,
+                json={
+                    "data": {
+                        "issues": {"nodes": [], "pageInfo": page_info_payload()},
+                    },
+                },
+            ),
+        )
+        async with LinearClient(api_key="key") as client:
+            await LinearQueries(client).list_issues_page(flt, include_archived=True)
+
+    body = json.loads(route.calls.last.request.content)
+    assert body["variables"]["filter"] == flt
+    assert body["variables"]["includeArchived"] is True
+
+
 async def test_list_issues_page_omits_unset_order_by() -> None:
     with respx.mock:
         route = respx.post(API_URL).mock(
@@ -910,6 +936,28 @@ async def test_get_project_by_name() -> None:
     assert body["variables"]["filter"] == {"name": {"eqIgnoreCase": "roadmap"}}
 
 
+async def test_get_project_by_name_scopes_to_team() -> None:
+    with respx.mock:
+        route = respx.post(API_URL).mock(
+            return_value=httpx.Response(
+                200,
+                json={"data": {"projects": {"nodes": []}}},
+            ),
+        )
+        async with LinearClient(api_key="key") as client:
+            project = await LinearQueries(client).get_project_by_name(
+                "roadmap",
+                team_id="t1",
+            )
+
+    assert project is None
+    body = json.loads(route.calls.last.request.content)
+    assert body["variables"]["filter"] == {
+        "name": {"eqIgnoreCase": "roadmap"},
+        "accessibleTeams": {"id": {"eq": "t1"}},
+    }
+
+
 async def test_find_user_ors_name_display_name_and_email() -> None:
     with respx.mock:
         route = respx.post(API_URL).mock(
@@ -1054,3 +1102,86 @@ async def test_resolve_workflow_state_duplicate_name_raises(
         await _resolve(monkeypatch, states, "completed", "Done")
     assert info.value.multiple is True
     assert info.value.state_type == "Done"
+
+
+def _state_labels_payload() -> dict:
+    return {
+        "id": "iss-1",
+        "identifier": "ENG-1",
+        "state": {"id": "st-1", "name": "Todo"},
+        "labels": {"nodes": [{"id": "l-1", "name": "bug"}]},
+    }
+
+
+async def test_get_issue_state_and_labels_is_one_request() -> None:
+    with respx.mock:
+        route = respx.post(API_URL).mock(
+            return_value=httpx.Response(
+                200,
+                json={"data": {"issue": _state_labels_payload()}},
+            ),
+        )
+        async with LinearClient(api_key="key") as client:
+            issue = await LinearQueries(client).get_issue_state_and_labels("iss-1")
+
+    assert route.call_count == 1
+    assert issue is not None
+    assert issue.state.name == "Todo"
+    assert [label.name for label in issue.labels.nodes] == ["bug"]
+
+
+async def test_get_issue_state_and_labels_returns_none_when_missing() -> None:
+    with respx.mock:
+        respx.post(API_URL).mock(
+            return_value=httpx.Response(200, json={"data": {"issue": None}}),
+        )
+        async with LinearClient(api_key="key") as client:
+            assert (
+                await LinearQueries(client).get_issue_state_and_labels("nope") is None
+            )
+
+
+async def test_list_issue_details_page_selects_labels_attachments_timestamps() -> None:
+    node = {
+        **issue_payload("a"),
+        "createdAt": "2026-01-01T00:00:00.000Z",
+        "completedAt": "2026-01-02T00:00:00.000Z",
+        "canceledAt": None,
+        "archivedAt": None,
+        "labels": {
+            "nodes": [{"id": "l1", "name": "inbox"}],
+            "pageInfo": page_info_payload(has_next=False),
+        },
+        "attachments": {
+            "nodes": [{"id": "at1", "url": "https://example.com/x"}],
+            "pageInfo": page_info_payload(has_next=False),
+        },
+    }
+    with respx.mock:
+        route = respx.post(API_URL).mock(
+            return_value=httpx.Response(
+                200,
+                json={
+                    "data": {
+                        "issues": {
+                            "nodes": [node],
+                            "pageInfo": page_info_payload(has_next=False),
+                        },
+                    },
+                },
+            ),
+        )
+        async with LinearClient(api_key="key") as client:
+            page = await LinearQueries(client).list_issue_details_page(
+                {"team": {"id": {"eq": "team-1"}}},
+                order_by=PaginationOrderBy.updatedAt,
+            )
+
+    issue = page.nodes[0]
+    assert issue.labels.nodes[0].name == "inbox"
+    assert issue.attachments.nodes[0].url == "https://example.com/x"
+    assert issue.completed_at is not None
+    assert issue.canceled_at is None
+    body = json.loads(route.calls.last.request.content)
+    assert "ListIssueDetails" in body["query"]
+    assert body["variables"]["orderBy"] == "updatedAt"

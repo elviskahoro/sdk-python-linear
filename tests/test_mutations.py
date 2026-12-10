@@ -18,12 +18,14 @@ from pydantic import ValidationError
 from gtm_linear import (
     AttachmentCreateInput,
     IssueCreateInput,
+    IssueLabelUpdateInput,
     IssueRelationCreateInput,
     IssueRelationType,
     IssueUpdateInput,
     LinearAPIError,
     LinearClient,
     LinearMutations,
+    LinearStorageError,
 )
 from gtm_linear._generated.CreateIssue import SLADayCountType
 from tests.conftest import API_URL, issue_payload
@@ -192,6 +194,19 @@ async def test_update_issue_omits_untouched_fields() -> None:
     assert sent == {"title": "only this"}
 
 
+async def test_delete_attachment_returns_success_bool() -> None:
+    with respx.mock:
+        route = respx.post(API_URL).mock(
+            return_value=httpx.Response(
+                200,
+                json={"data": {"attachmentDelete": {"success": True}}},
+            ),
+        )
+        async with LinearClient(api_key="key") as client:
+            assert await LinearMutations(client).delete_attachment("att-1") is True
+    assert b"att-1" in route.calls.last.request.content
+
+
 async def test_delete_issue_returns_success_bool() -> None:
     with respx.mock:
         respx.post(API_URL).mock(
@@ -202,6 +217,44 @@ async def test_delete_issue_returns_success_bool() -> None:
         )
         async with LinearClient(api_key="key") as client:
             assert await LinearMutations(client).delete_issue("iss-1") is True
+
+
+async def test_delete_issue_permanently_delete_sent_only_when_set() -> None:
+    with respx.mock:
+        route = respx.post(API_URL).mock(
+            return_value=httpx.Response(
+                200,
+                json={"data": {"issueDelete": {"success": True}}},
+            ),
+        )
+        async with LinearClient(api_key="key") as client:
+            mutations = LinearMutations(client)
+            await mutations.delete_issue("iss-1")
+            await mutations.delete_issue("iss-1", permanently_delete=True)
+
+    omitted, sent = (json.loads(c.request.read())["variables"] for c in route.calls)
+    assert omitted == {"id": "iss-1"}
+    assert sent == {"id": "iss-1", "permanentlyDelete": True}
+
+
+@pytest.mark.parametrize(
+    ("method", "root"),
+    [("archive_issue", "issueArchive"), ("unarchive_issue", "issueUnarchive")],
+)
+async def test_archive_and_unarchive_issue_return_success_bool(
+    method: str,
+    root: str,
+) -> None:
+    with respx.mock:
+        route = respx.post(API_URL).mock(
+            return_value=httpx.Response(
+                200,
+                json={"data": {root: {"success": True}}},
+            ),
+        )
+        async with LinearClient(api_key="key") as client:
+            assert await getattr(LinearMutations(client), method)("iss-1") is True
+        assert root in route.calls.last.request.content.decode()
 
 
 async def test_create_comment() -> None:
@@ -599,4 +652,461 @@ async def test_create_issue_label_sends_color() -> None:
         "teamId": "t-1",
         "name": "C",
         "color": "#00ff00",
+    }
+
+
+@pytest.mark.parametrize(
+    ("method", "root"),
+    [("add_issue_label", "issueAddLabel"), ("remove_issue_label", "issueRemoveLabel")],
+)
+async def test_single_label_mutations_send_ids_and_parse_issue(
+    method: str,
+    root: str,
+) -> None:
+    with respx.mock:
+        route = respx.post(API_URL).mock(
+            return_value=httpx.Response(
+                200,
+                json={"data": {root: {"success": True, "issue": issue_payload()}}},
+            ),
+        )
+        async with LinearClient(api_key="key") as client:
+            issue = await getattr(LinearMutations(client), method)("iss-1", "lab-1")
+
+    body = json.loads(route.calls.last.request.read())
+    assert body["variables"] == {"id": "iss-1", "labelId": "lab-1"}
+    assert issue.id == "iss-1"
+
+
+async def test_update_issue_label_sends_only_set_fields() -> None:
+    with respx.mock:
+        route = respx.post(API_URL).mock(
+            return_value=httpx.Response(
+                200,
+                json={
+                    "data": {
+                        "issueLabelUpdate": {
+                            "success": True,
+                            "issueLabel": {"id": "l1", "name": "new"},
+                        },
+                    },
+                },
+            ),
+        )
+        async with LinearClient(api_key="key") as client:
+            label = await LinearMutations(client).update_issue_label(
+                "l1",
+                IssueLabelUpdateInput(name="new"),
+            )
+    assert label.name == "new"
+    variables = json.loads(route.calls.last.request.read())["variables"]
+    assert variables == {"id": "l1", "input": {"name": "new"}}
+
+
+async def test_delete_issue_label_returns_success_bool() -> None:
+    with respx.mock:
+        respx.post(API_URL).mock(
+            return_value=httpx.Response(
+                200,
+                json={"data": {"issueLabelDelete": {"success": True}}},
+            ),
+        )
+        async with LinearClient(api_key="key") as client:
+            assert await LinearMutations(client).delete_issue_label("l1") is True
+
+
+async def test_update_comment_sends_body_and_returns_comment() -> None:
+    with respx.mock:
+        route = respx.post(API_URL).mock(
+            return_value=httpx.Response(
+                200,
+                json={
+                    "data": {
+                        "commentUpdate": {
+                            "success": True,
+                            "comment": {
+                                "id": "c-1",
+                                "body": "edited",
+                                "url": "https://linear.app/x/comment/c-1",
+                                "createdAt": "2026-01-01T00:00:00.000Z",
+                            },
+                        },
+                    },
+                },
+            ),
+        )
+        async with LinearClient(api_key="key") as client:
+            comment = await LinearMutations(client).update_comment("c-1", "edited")
+
+    assert comment.body == "edited"
+    body = json.loads(route.calls.last.request.read())
+    assert body["variables"] == {"id": "c-1", "input": {"body": "edited"}}
+    assert "commentUpdate" in body["query"]
+
+
+async def test_delete_comment_returns_success_bool() -> None:
+    with respx.mock:
+        route = respx.post(API_URL).mock(
+            return_value=httpx.Response(
+                200,
+                json={"data": {"commentDelete": {"success": True}}},
+            ),
+        )
+        async with LinearClient(api_key="key") as client:
+            assert await LinearMutations(client).delete_comment("c-1") is True
+
+    body = json.loads(route.calls.last.request.read())
+    assert body["variables"] == {"id": "c-1"}
+
+
+@pytest.mark.parametrize(
+    ("method", "args", "root", "payload"),
+    [
+        (
+            "update_comment",
+            ("c-1", "x"),
+            "commentUpdate",
+            {"success": True, "comment": None},
+        ),
+        (
+            "update_comment",
+            ("c-1", "x"),
+            "commentUpdate",
+            {"success": True, "comment": {"id": "c-1"}},
+        ),
+        ("delete_comment", ("c-1",), "commentDelete", {}),
+    ],
+    ids=["update-null", "update-malformed", "delete-missing-success"],
+)
+async def test_comment_edit_mutations_reject_malformed_response(
+    method: str,
+    args: tuple[str, ...],
+    root: str,
+    payload: object,
+) -> None:
+    with respx.mock:
+        respx.post(API_URL).mock(
+            return_value=httpx.Response(200, json={"data": {root: payload}}),
+        )
+        async with LinearClient(api_key="key") as client:
+            with pytest.raises(ValidationError):
+                await getattr(LinearMutations(client), method)(*args)
+
+
+async def test_update_issue_state_and_labels_sends_only_given_fields() -> None:
+    payload = {
+        "id": "iss-1",
+        "identifier": "ENG-1",
+        "state": {"id": "st-2", "name": "Done"},
+        "labels": {"nodes": []},
+    }
+    with respx.mock:
+        route = respx.post(API_URL).mock(
+            return_value=httpx.Response(
+                200,
+                json={
+                    "data": {"issueUpdate": {"success": True, "issue": payload}},
+                },
+            ),
+        )
+        async with LinearClient(api_key="key") as client:
+            issue = await LinearMutations(client).update_issue_state_and_labels(
+                "iss-1",
+                state_id="st-2",
+                label_ids=[],
+            )
+
+    body = json.loads(route.calls.last.request.read())
+    assert body["variables"] == {
+        "id": "iss-1",
+        "input": {"stateId": "st-2", "labelIds": []},
+    }
+    assert issue.state.name == "Done"
+    assert issue.labels.nodes == []
+
+
+async def test_create_project_sends_input_and_returns_project() -> None:
+    from gtm_linear._generated.CreateProject import ProjectCreateInput
+
+    project = {
+        "id": "p1",
+        "name": "Roadmap",
+        "url": "https://linear.app/p1",
+        "slugId": "abc",
+        "description": "",
+        "targetDate": None,
+        "status": {"id": "s1", "name": "Planned", "type": "planned"},
+    }
+    with respx.mock:
+        route = respx.post(API_URL).mock(
+            return_value=httpx.Response(
+                200,
+                json={
+                    "data": {
+                        "projectCreate": {"success": True, "project": project},
+                    },
+                },
+            ),
+        )
+        async with LinearClient(api_key="key") as client:
+            result = await LinearMutations(client).create_project(
+                ProjectCreateInput(name="Roadmap", team_ids=["t1"]),
+            )
+    assert result.id == "p1"
+    sent = json.loads(route.calls.last.request.read())["variables"]["input"]
+    assert sent == {"name": "Roadmap", "teamIds": ["t1"]}
+
+
+async def test_create_project_raises_when_no_project_returned() -> None:
+    from gtm_linear._generated.CreateProject import ProjectCreateInput
+
+    with respx.mock:
+        respx.post(API_URL).mock(
+            return_value=httpx.Response(
+                200,
+                json={"data": {"projectCreate": {"success": False, "project": None}}},
+            ),
+        )
+        async with LinearClient(api_key="key") as client:
+            with pytest.raises(ValueError, match="did not return a project"):
+                await LinearMutations(client).create_project(
+                    ProjectCreateInput(name="x", team_ids=["t1"]),
+                )
+
+
+async def test_delete_project_returns_success_bool() -> None:
+    with respx.mock:
+        route = respx.post(API_URL).mock(
+            return_value=httpx.Response(
+                200,
+                json={"data": {"projectDelete": {"success": True}}},
+            ),
+        )
+        async with LinearClient(api_key="key") as client:
+            assert await LinearMutations(client).delete_project("p1") is True
+    sent = json.loads(route.calls.last.request.read())["variables"]
+    assert sent == {"id": "p1"}
+
+
+@pytest.mark.parametrize(
+    "signed_content_type",
+    [None, "image/png"],
+    ids=["default-content-type", "case-insensitive-signed-content-type"],
+)
+async def test_upload_file_requests_url_then_puts_without_api_key(
+    signed_content_type: str | None,
+) -> None:
+    upload_url = "https://storage.example.com/signed"
+    upload_headers = [{"key": "x-amz-acl", "value": "private"}]
+    if signed_content_type is not None:
+        upload_headers.append({"key": "content-type", "value": signed_content_type})
+    with respx.mock:
+        gql = respx.post(API_URL).mock(
+            return_value=httpx.Response(
+                200,
+                json={
+                    "data": {
+                        "fileUpload": {
+                            "success": True,
+                            "uploadFile": {
+                                "assetUrl": "https://uploads.linear.app/a/b.png",
+                                "contentType": "image/png",
+                                "filename": "b.png",
+                                "size": 3,
+                                "uploadUrl": upload_url,
+                                "headers": upload_headers,
+                            },
+                        },
+                    },
+                },
+            ),
+        )
+        put = respx.put(upload_url).mock(return_value=httpx.Response(200))
+        async with LinearClient(api_key="key") as client:
+            url = await LinearMutations(client).upload_file(
+                b"abc",
+                "b.png",
+                "image/png",
+            )
+
+    assert url == "https://uploads.linear.app/a/b.png"
+    sent = json.loads(gql.calls.last.request.read())["variables"]
+    assert sent == {"contentType": "image/png", "filename": "b.png", "size": 3}
+    request = put.calls.last.request
+    assert request.read() == b"abc"
+    assert request.headers["x-amz-acl"] == "private"
+    assert request.headers["content-type"] == "image/png"
+    assert request.headers.get_list("content-type") == ["image/png"]
+    assert "authorization" not in request.headers
+
+
+async def test_upload_file_forwards_make_public_true() -> None:
+    upload_url = "https://storage.example.com/signed"
+    with respx.mock:
+        gql = respx.post(API_URL).mock(
+            return_value=httpx.Response(
+                200,
+                json={
+                    "data": {
+                        "fileUpload": {
+                            "success": True,
+                            "uploadFile": {
+                                "assetUrl": "https://uploads.linear.app/a/b.png",
+                                "contentType": "image/png",
+                                "filename": "b.png",
+                                "size": 3,
+                                "uploadUrl": upload_url,
+                                "headers": [],
+                            },
+                        },
+                    },
+                },
+            ),
+        )
+        respx.put(upload_url).mock(return_value=httpx.Response(200))
+        async with LinearClient(api_key="key") as client:
+            await LinearMutations(client).upload_file(
+                b"abc",
+                "b.png",
+                "image/png",
+                make_public=True,
+            )
+
+    sent = json.loads(gql.calls.last.request.read())["variables"]
+    assert sent == {
+        "contentType": "image/png",
+        "filename": "b.png",
+        "size": 3,
+        "makePublic": True,
+    }
+
+
+async def test_upload_file_wraps_storage_http_error() -> None:
+    upload_url = "https://storage.example.com/signed"
+    with respx.mock:
+        respx.post(API_URL).mock(
+            return_value=httpx.Response(
+                200,
+                json={
+                    "data": {
+                        "fileUpload": {
+                            "success": True,
+                            "uploadFile": {
+                                "assetUrl": "https://uploads.linear.app/a/b.png",
+                                "contentType": "image/png",
+                                "filename": "b.png",
+                                "size": 3,
+                                "uploadUrl": upload_url,
+                                "headers": [],
+                            },
+                        },
+                    },
+                },
+            ),
+        )
+        respx.put(upload_url).mock(return_value=httpx.Response(403))
+        async with LinearClient(api_key="key") as client:
+            with pytest.raises(LinearStorageError, match="HTTP status 403") as caught:
+                await LinearMutations(client).upload_file(
+                    b"abc",
+                    "b.png",
+                    "image/png",
+                )
+
+    assert isinstance(caught.value, LinearAPIError)
+    assert caught.value.status_code == 403
+    assert isinstance(caught.value.__cause__, httpx.HTTPStatusError)
+
+
+async def test_upload_file_raises_when_no_upload_details() -> None:
+    with respx.mock:
+        respx.post(API_URL).mock(
+            return_value=httpx.Response(
+                200,
+                json={"data": {"fileUpload": {"success": False, "uploadFile": None}}},
+            ),
+        )
+        async with LinearClient(api_key="key") as client:
+            with pytest.raises(ValueError, match="no upload details"):
+                await LinearMutations(client).upload_file(b"x", "x.txt", "text/plain")
+
+
+async def test_upload_file_injected_put_and_extra_headers() -> None:
+    upload_url = "https://storage.example.com/signed"
+    calls: list[tuple[str, bytes, dict[str, str]]] = []
+
+    async def fake_put(url: str, content: bytes, headers: dict[str, str]) -> None:
+        calls.append((url, content, headers))
+
+    with respx.mock:
+        respx.post(API_URL).mock(
+            return_value=httpx.Response(
+                200,
+                json={
+                    "data": {
+                        "fileUpload": {
+                            "success": True,
+                            "uploadFile": {
+                                "assetUrl": "https://uploads.linear.app/a/b.png",
+                                "contentType": "image/png",
+                                "filename": "b.png",
+                                "size": 3,
+                                "uploadUrl": upload_url,
+                                "headers": [{"key": "x-amz-acl", "value": "private"}],
+                            },
+                        },
+                    },
+                },
+            ),
+        )
+        async with LinearClient(api_key="key") as client:
+            url = await LinearMutations(client).upload_file(
+                b"abc",
+                "b.png",
+                "image/png",
+                extra_headers={"Cache-Control": "public, max-age=31536000"},
+                put=fake_put,
+            )
+
+    assert url == "https://uploads.linear.app/a/b.png"
+    assert calls == [
+        (
+            upload_url,
+            b"abc",
+            {
+                "x-amz-acl": "private",
+                "Content-Type": "image/png",
+                "Cache-Control": "public, max-age=31536000",
+            },
+        ),
+    ]
+
+
+async def test_create_comment_reply_sends_parent_id() -> None:
+    with respx.mock:
+        route = respx.post(API_URL).mock(
+            return_value=httpx.Response(
+                200,
+                json={
+                    "data": {
+                        "commentCreate": {
+                            "success": True,
+                            "comment": {
+                                "id": "c-2",
+                                "body": "re",
+                                "url": "https://linear.app/x/comment/c-2",
+                                "createdAt": "2026-01-01T00:00:00.000Z",
+                            },
+                        },
+                    },
+                },
+            ),
+        )
+        async with LinearClient(api_key="key") as client:
+            await LinearMutations(client).create_comment("iss-1", "re", "c-1")
+    body = json.loads(route.calls.last.request.read())
+    assert body["variables"]["input"] == {
+        "issueId": "iss-1",
+        "body": "re",
+        "parentId": "c-1",
     }

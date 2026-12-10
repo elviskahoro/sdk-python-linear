@@ -15,6 +15,10 @@ base:
   image: ubuntu:24.04
   config: rwx/base 1.2.0
 
+# Only main-unlocked runs write the tool cache; PRs restore it read-only.
+tool-cache:
+  vault: sdk-python-linear
+
 tasks:
   - key: code
     call: git/clone 2.2.0
@@ -38,6 +42,7 @@ tasks:
   # commits. --no-install-project: sources are outside the filter, and the
   # checker reads them from the workspace, so the project is never installed.
   - key: deps
+    tool-cache: pyrefly-deps
     use: [uv-install, code]
     filter:
       - pyproject.toml
@@ -50,6 +55,7 @@ tasks:
   # its own task, with no dependency on `code`, so it is cached across runs
   # regardless of source changes. 
   - key: pyrefly-install
+    tool-cache: pyrefly-pyrefly-install
     use: uv-install
     run: |
       set -euo pipefail

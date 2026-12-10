@@ -26,6 +26,7 @@ def _comment(comment_id: str) -> dict[str, Any]:
         "createdAt": "2026-09-01T12:00:00Z",
         "user": user_payload(),
         "externalUser": None,
+        "parent": None,
     }
 
 
@@ -139,6 +140,7 @@ async def test_issue_context_page_exposes_typed_nodes_and_forwards_options(
         "first": 7,
         "after": "previous-cursor",
         "includeArchived": True,
+        **({"filter": None} if connection == "comments" else {}),
     }
 
 
@@ -426,3 +428,81 @@ async def test_issue_context_comment_exposes_external_author() -> None:
     assert page.nodes[0].user is None
     assert page.nodes[0].external_user is not None
     assert page.nodes[0].external_user.display_name == "Reporter"
+
+
+async def test_issue_comments_forward_server_side_body_filter() -> None:
+    body_filter = {"body": {"contains": "deploy"}}
+    with respx.mock:
+        route = respx.post(API_URL).mock(
+            return_value=httpx.Response(
+                200,
+                json=_response("comments", [_comment("comment-1")]),
+            ),
+        )
+        async with LinearClient(api_key="key") as client:
+            queries = LinearQueries(client)
+            await queries.list_issue_comments_page("ENG-123", filter=body_filter)
+            [c async for c in queries.iter_issue_comments("ENG-123", filter=body_filter)]
+
+    for call in route.calls:
+        assert json.loads(call.request.content)["variables"]["filter"] == body_filter
+
+
+async def test_issue_comment_listing_exposes_parent_id() -> None:
+    from gtm_linear._generated.ListIssueComments import ListIssueCommentsResult
+
+    node = _comment("c-2")
+    node["parent"] = {"id": "c-1"}
+    result = ListIssueCommentsResult.model_validate(
+        {
+            "issue": {
+                "comments": {
+                    "nodes": [node],
+                    "pageInfo": {
+                        "hasNextPage": False,
+                        "hasPreviousPage": False,
+                        "startCursor": None,
+                        "endCursor": None,
+                    },
+                },
+            },
+        },
+    )
+    assert result.issue.comments.nodes[0].parent.id == "c-1"
+
+async def test_list_comments_page_sends_filter_and_returns_issue() -> None:
+    body_filter = {"body": {"contains": "msg-1"}}
+    node = {
+        **_comment("comment-1"),
+        "updatedAt": "2026-09-01T12:00:00Z",
+        "issue": {
+            "id": "issue-1",
+            "identifier": "ENG-1",
+            "title": "T",
+            "url": "https://linear.app/acme/issue/ENG-1",
+        },
+        "parent": None,
+    }
+    with respx.mock:
+        route = respx.post(API_URL).mock(
+            return_value=httpx.Response(
+                200,
+                json={
+                    "data": {
+                        "comments": {
+                            "nodes": [node],
+                            "pageInfo": page_info_payload(),
+                        },
+                    },
+                },
+            ),
+        )
+        async with LinearClient(api_key="key") as client:
+            queries = LinearQueries(client)
+            page = await queries.list_comments_page(body_filter)
+            items = [c async for c in queries.iter_comments(body_filter)]
+
+    assert page.nodes[0].issue.id == "issue-1"
+    assert [c.id for c in items] == ["comment-1"]
+    for call in route.calls:
+        assert json.loads(call.request.content)["variables"]["filter"] == body_filter

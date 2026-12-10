@@ -53,6 +53,10 @@ base:
   image: ubuntu:24.04
   config: rwx/base 1.2.0
 
+# Only main-unlocked runs write the tool cache; PRs restore it read-only.
+tool-cache:
+  vault: sdk-python-linear
+
 tasks:
   - key: code
     call: git/clone 2.2.0
@@ -129,6 +133,7 @@ tasks:
   # on lockfile drift instead of silently re-resolving off PyPI. UV_PYTHON
   # mirrors setup-uv's python-version input (which sets UV_PYTHON).
   - key: deps-lock
+    tool-cache: tests-deps-lock
     use: [uv-install, code]
     filter:
       - pyproject.toml
@@ -144,6 +149,7 @@ tasks:
       echo "3.13" > "$RWX_ENV/UV_PYTHON"
 
   - key: deps
+    tool-cache: tests-deps
     use: [deps-lock, code]
     env:
       UV_LOCKED: "1"
@@ -174,6 +180,7 @@ tasks:
 
   # ci/ venv: only the CI project's own manifests are in scope.
   - key: dagger-sdk-install
+    tool-cache: tests-dagger-sdk-install
     use: [uv-install, code]
     filter:
       - ci/pyproject.toml

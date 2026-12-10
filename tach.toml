@@ -120,6 +120,7 @@ visibility = [
   "gtm_linear",
   "gtm_linear.cli",
   "gtm_linear.client",
+  "gtm_linear.mutations",
   "gtm_linear.pagination",
   "gtm_linear.queries",
 ]
@@ -141,7 +142,12 @@ depends_on = []
 path = "gtm_linear.mutations"
 layer = "operations"
 visibility = ["gtm_linear", "gtm_linear.workflow"]
-depends_on = ["gtm_linear._generated", "gtm_linear.client", "gtm_linear.models"]
+depends_on = [
+  "gtm_linear._generated",
+  "gtm_linear.client",
+  "gtm_linear.exceptions",
+  "gtm_linear.models",
+]
 
 [[modules]]
 path = "gtm_linear.pagination"
@@ -208,6 +214,7 @@ expose = [
   "LinearMutations",
   "LinearPaginationError",
   "LinearQueries",
+  "LinearStorageError",
   "LinearWorkflow",
   "LinearWorkflowStateLookupError",
   "PageInfo",
@@ -296,6 +303,10 @@ expose = [
 ]
 
 [[interfaces]]
+from = ['^gtm_linear[.]_generated[.]ListComments$']
+expose = ["DOCUMENT", "ListCommentsResult", "ListCommentsResultComments"]
+
+[[interfaces]]
 from = ['^gtm_linear[.]_generated[.]ListIssues$']
 expose = [
   "DOCUMENT",
@@ -350,6 +361,7 @@ expose = [
   "LinearHTTPError",
   "LinearPaginationError",
   "LinearResponseError",
+  "LinearStorageError",
   "LinearWorkflowStateLookupError",
   "looks_like_not_found",
 ]
@@ -360,7 +372,7 @@ expose = ["LinearModel", "dump_variables"]
 
 [[interfaces]]
 from = ['^gtm_linear[.]mutations$']
-expose = ["LinearMutations"]
+expose = ["LinearMutations", "StoragePut"]
 
 [[interfaces]]
 from = ['^gtm_linear[.]pagination$']
