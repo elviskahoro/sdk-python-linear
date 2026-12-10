@@ -8,6 +8,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `LinearQueries.get_comment_with_children(comment_id, first, after)` reads a
+  comment (id, body, createdAt) and one page of replies in a single request
+  (#340).
 - `get_project_by_name` takes an optional `team_id` to scope the match to a team (#335).
 
 ## [0.13.0] - 2026-12-10

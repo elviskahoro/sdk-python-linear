@@ -1,0 +1,15 @@
+query GetCommentWithChildren($id: String!, $first: Int!, $after: String, $includeArchived: Boolean!) {
+  comment(id: $id) {
+    id
+    body
+    createdAt
+    children(first: $first, after: $after, includeArchived: $includeArchived) {
+      nodes {
+        ...IssueContextCommentFields
+      }
+      pageInfo {
+        ...PageInfoFields
+      }
+    }
+  }
+}

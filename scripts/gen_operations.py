@@ -236,7 +236,17 @@ def _render_operation(
     if fragment_name is None:
         # No entity projection: a bare payload, e.g. issueDelete { success }, or
         # a nested connection selected directly on the returned entity.
-        if connection is not None:
+        inline = spec.get("fields")
+        if inline is not None:
+            # Explicit leaf selection next to a nested connection: ariadne cannot
+            # mix a fragment spread with sibling fields, so select leaves inline.
+            leaves = _leaf_fields(return_type, set())
+            unknown = [f for f in inline if f not in leaves]
+            if unknown:
+                msg = f"operation {name}: {return_type.name} has no leaf fields {unknown}"
+                raise SystemExit(msg)
+            body = list(inline)
+        elif connection is not None:
             body = []
         else:
             leaves = _leaf_fields(return_type, set())
