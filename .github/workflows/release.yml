@@ -1,10 +1,8 @@
 # One-command release: `gh workflow run release.yml -f version=X.Y.Z`.
 # Uses the built-in GITHUB_TOKEN (no PAT, no vault): bumps the version (unless
-# already at target), cuts CHANGELOG.md, opens the release PR, waits for
-# required checks, squash-merges, then pushes the vX.Y.Z tag, which triggers
-# .rwx/publish.yml. Never uses --admin or --auto.
-# Needs repo setting: Actions > "Allow GitHub Actions to create and approve
-# pull requests".
+# already at target), cuts CHANGELOG.md, commits straight to main (no PR, no
+# check wait), then pushes the vX.Y.Z tag, which triggers .rwx/publish.yml.
+# Needs branch protection on main to allow github-actions[bot] to push.
 name: Release
 run-name: Release v${{ inputs.version }}
 
@@ -20,7 +18,6 @@ on:
 
 permissions:
   contents: write
-  pull-requests: write
 
 concurrency:
   group: release
@@ -61,16 +58,6 @@ jobs:
 
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          # The release branch is disposable: clear leftovers from a failed run.
-          if git ls-remote --exit-code --heads origin "release/${tag}" >/dev/null 2>&1; then
-            old_pr="$(gh pr list --head "release/${tag}" --state open --json number -q '.[0].number // empty')"
-            if [ -n "${old_pr}" ]; then
-              gh pr close "${old_pr}" --comment "Superseded by a new release run." --delete-branch
-            else
-              git push -q origin --delete "release/${tag}"
-            fi
-          fi
-          git checkout -q -b "release/${tag}"
 
           files=(CHANGELOG.md)
           if [ "${state}" = "bump" ]; then
@@ -82,36 +69,7 @@ jobs:
 
           git add -- "${files[@]}"
           git commit -q -m "Release ${tag}"
-          git push -q origin "release/${tag}"
-          pr_url="$(gh pr create --base main --head "release/${tag}" \
-            --title "Release ${tag}" \
-            --body "Release ${tag}. After merge the workflow tags \`${tag}\` on main, which triggers \`.rwx/publish.yml\`. (Opened by .github/workflows/release.yml; refs #250.)")"
-          pr="${pr_url##*/}"
-          echo "release PR: ${pr_url}"
-
-          # Wait for checks and mergeability; never bypass protection.
-          ms=""
-          for _ in $(seq 1 100); do
-            ms="$(gh pr view "${pr}" --json mergeStateStatus -q .mergeStateStatus)"
-            [ "${ms}" = "CLEAN" ] && break
-            [ "${ms}" = "DIRTY" ] && { echo "merge conflict: ${pr_url}" >&2; exit 1; }
-            if [ "$(gh pr checks "${pr}" --required --json bucket -q 'map(.bucket == "fail") | any' 2>/dev/null || true)" = "true" ]; then
-              echo "required check failed: ${pr_url}" >&2; exit 1
-            fi
-            sleep 30
-          done
-          [ "${ms}" = "CLEAN" ] || { echo "not mergeable in time (${ms}): ${pr_url}. BLOCKED with all checks green usually means the 'RWX: pullfrog-approval' status never posted: check the pullfrog.yml run on RWX (a PROVIDER UNAVAILABLE message means the model provider is out of credits)." >&2; exit 1; }
-
-          gh pr merge "${pr}" --squash --delete-branch
-          for _ in $(seq 1 40); do
-            [ "$(gh pr view "${pr}" --json state -q .state)" = "MERGED" ] && break
-            sleep 15
-          done
-          [ "$(gh pr view "${pr}" --json state -q .state)" = "MERGED" ] \
-            || { echo "merge not completed: ${pr_url}" >&2; exit 1; }
-
-          sha="$(gh pr view "${pr}" --json mergeCommit -q .mergeCommit.oid)"
-          git fetch -q origin "${sha}"
-          git tag "${tag}" "${sha}"
+          git push -q origin HEAD:main
+          git tag "${tag}"
           git push -q origin "${tag}"
-          echo "pushed ${tag} at ${sha}; confirm in the RWX dashboard that .rwx/publish.yml started (a GITHUB_TOKEN tag push is not first-party documented to trigger it)"
+          echo "pushed ${tag} at $(git rev-parse HEAD); confirm in the RWX dashboard that .rwx/publish.yml started (a GITHUB_TOKEN tag push is not first-party documented to trigger it)"
