@@ -57,6 +57,9 @@ tasks:
 
   - key: pullfrog
     use: code
+    # INTENT: always use latest, do not pin. RWX requires an explicit version
+    # (unpinned calls fail `rwx lint`), so keep this at the newest published
+    # version (`rwx packages list`; bump with `rwx packages update`).
     call: elviskahoro/pullfrog 2.1.4
     with:
       repository: elviskahoro/sdk-python-linear
