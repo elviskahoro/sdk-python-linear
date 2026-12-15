@@ -37,6 +37,7 @@ if TYPE_CHECKING:
         IssueLabelRefFields,
         IssueRelationFields,
         IssueSearchResultFields,
+        IssueStateLabelsFields,
         ProjectFields,
         ProjectRefFields,
         TeamFields,
@@ -130,6 +131,19 @@ class LinearWorkflow:
     @_sync_doc(LinearQueries.get_issue)
     def get_issue(self, issue_id: str) -> IssueFields | None:
         return self._run(self.get_issue_async(issue_id))
+
+    async def get_issue_state_and_labels_async(
+        self,
+        issue_id: str,
+    ) -> IssueStateLabelsFields | None:
+        return await self._queries.get_issue_state_and_labels(issue_id)
+
+    @_sync_doc(LinearQueries.get_issue_state_and_labels)
+    def get_issue_state_and_labels(
+        self,
+        issue_id: str,
+    ) -> IssueStateLabelsFields | None:
+        return self._run(self.get_issue_state_and_labels_async(issue_id))
 
     async def get_comment_async(self, comment_id: str) -> CommentWithIssueFields | None:
         return await self._queries.get_comment(comment_id)

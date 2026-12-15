@@ -144,6 +144,15 @@ def _graphql_router(
             data = {"issue": {"id": "iss-1", "team": {"id": "team-1", "key": "ENG"}}}
         elif _named(query, "GetTeamByKey") or _named(query, "CliResolveTeamName"):
             data = {"teams": {"nodes": [team] if team else []}}
+        elif _named(query, "GetIssueStateLabels"):
+            data = {
+                "issue": {
+                    "id": "iss-1",
+                    "identifier": "ENG-1",
+                    "state": {"id": "s-1", "name": "Todo"},
+                    "labels": {"nodes": [{"id": "l-1", "name": "Backend"}]},
+                },
+            }
         elif _named(query, "GetIssue"):
             data = {
                 "issue": issue_payload("iss-1") if issue_exists else None,
@@ -1763,14 +1772,25 @@ def test_sanitizer_neutralizes_unterminated_sequences() -> None:
     assert "0;evil" in result.output  # noqa: S101
 
 
+def _router_with_issue(issue: dict[str, Any]) -> Callable[[httpx.Request], httpx.Response]:
+    """Default router, but ``GetIssue`` returns ``issue``."""
+    base = _graphql_router()
+
+    def respond(request: httpx.Request) -> httpx.Response:
+        query = json.loads(request.content)["query"]
+        if _named(query, "GetIssue"):
+            return httpx.Response(200, json={"data": {"issue": issue}})
+        return base(request)
+
+    return respond
+
+
 def test_issue_output_strips_terminal_control_characters() -> None:
     hostile = issue_payload("iss-1")
     hostile["description"] = "Evil\x1b[2Kdescription\x1b]0;pwned\x07 line"
     hostile["id"] = "iss\x1b[31m-1"  # ids are remote strings too
     with respx.mock:
-        respx.post(API_URL).mock(
-            return_value=httpx.Response(200, json={"data": {"issue": hostile}}),
-        )
+        respx.post(API_URL).mock(side_effect=_router_with_issue(hostile))
         result = runner.invoke(app, ["issue", "ENG-1"], env=AUTH)
     assert result.exit_code == 0  # noqa: S101
     assert "\x1b" not in result.output  # noqa: S101
@@ -1834,9 +1854,7 @@ def test_issue_output_flattens_newlines_in_single_line_fields() -> None:
     hostile = issue_payload("iss-1")
     hostile["title"] = "x\n state: Done\n priority: Urgent"
     with respx.mock:
-        respx.post(API_URL).mock(
-            return_value=httpx.Response(200, json={"data": {"issue": hostile}}),
-        )
+        respx.post(API_URL).mock(side_effect=_router_with_issue(hostile))
         result = runner.invoke(app, ["issue", "ENG-1"], env=AUTH)
     assert result.exit_code == 0  # noqa: S101
     # The whole hostile title lands on one line, as data — not as field rows:
@@ -1926,7 +1944,17 @@ def test_issue_json_is_one_dict() -> None:
         respx.post(API_URL).mock(side_effect=_graphql_router())
         result = runner.invoke(app, ["issue", "ENG-1", "--json"], env=AUTH)
     assert result.exit_code == 0  # noqa: S101
-    assert json.loads(result.stdout)["identifier"] == "ENG-1"  # noqa: S101
+    data = json.loads(result.stdout)
+    assert data["identifier"] == "ENG-1"  # noqa: S101
+    assert data["labels"] == ["Backend"]  # noqa: S101
+
+
+def test_issue_text_shows_labels() -> None:
+    with respx.mock:
+        respx.post(API_URL).mock(side_effect=_graphql_router())
+        result = runner.invoke(app, ["issue", "ENG-1"], env=AUTH)
+    assert result.exit_code == 0  # noqa: S101
+    assert " labels: Backend" in result.output  # noqa: S101
 
 
 def test_issue_not_found_via_null_issue_is_a_clean_error() -> None:
