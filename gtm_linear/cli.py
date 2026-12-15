@@ -132,6 +132,7 @@ if TYPE_CHECKING:
     from ._generated.SearchIssues import SearchIssuesResultSearchIssues
     from ._generated.fragments import (
         CommentFields,
+        CommentWithIssueFields,
         IssueContextCommentFields,
         IssueFields,
         IssueSearchResultFields,
@@ -2534,6 +2535,144 @@ def label_create(
 
 
 app.add_typer(label_app, name="label")
+
+comment_app = typer.Typer(
+    help=(
+        "Update or delete Linear comments. Deletes are irreversible: "
+        "preview by default, execute with --apply."
+    ),
+    no_args_is_help=True,
+    pretty_exceptions_show_locals=False,
+    pretty_exceptions_enable=False,
+)
+
+
+def _comment_preview(found: CommentWithIssueFields) -> dict[str, str]:
+    author = (
+        found.user.name
+        if found.user is not None
+        else (found.external_user.display_name if found.external_user else "-")
+    )
+    lines = _clean(found.body).splitlines()
+    return {
+        "issue": found.issue.identifier if found.issue else "-",
+        "author": author,
+        "createdAt": found.created_at.isoformat(),
+        "bodyPreview": "\n".join(lines[:3]),
+    }
+
+
+def _require_comment(
+    linear: LinearWorkflow,
+    comment_id: str,
+) -> CommentWithIssueFields:
+    found = linear.get_comment(comment_id)
+    if found is None:
+        _fail(f"comment not found: {_cell(comment_id)}")
+    return found
+
+
+@comment_app.command(name="list")
+def comment_list(
+    identifier: Annotated[
+        str,
+        typer.Argument(help="Issue identifier, e.g. ENG-123, or Linear UUID."),
+    ],
+    *,
+    limit: Annotated[int | None, typer.Option(min=1, max=MAX_PAGE_SIZE)] = None,
+    fetch_all: AllOpt = False,
+    verbose: VerboseOpt = False,
+    as_json: JsonOpt = False,
+) -> None:
+    """List an issue's comments (same as `issue comments`; read-only)."""
+    comments(
+        identifier,
+        limit=limit,
+        fetch_all=fetch_all,
+        verbose=verbose,
+        as_json=as_json,
+    )
+
+
+@comment_app.command(name="update")
+def comment_update(
+    comment_id: Annotated[str, typer.Argument(help="Comment id (UUID).")],
+    *,
+    body: Annotated[str | None, typer.Option(help="New body in Markdown.")] = None,
+    body_file: Annotated[
+        str | None,
+        typer.Option(
+            "--body-file",
+            help="Read the body from a file (or - for stdin).",
+        ),
+    ] = None,
+    apply: ApplyOpt = False,
+    as_json: JsonOpt = False,
+) -> None:
+    """Replace a comment's body; preview by default, execute with --apply."""
+    body = _read_text_source(body, "--body", body_file, "--body-file")
+    if body is None:
+        message = "provide --body or --body-file"
+        raise typer.BadParameter(message, param_hint="--body")
+    body = _validate_text(body, "--body-file" if body_file else "--body") or ""
+    with _workflow() as linear:
+        found = _require_comment(linear, comment_id)
+        target = {"id": found.id, **_comment_preview(found)}
+        if not apply:
+            _render_preview("comment.update", target, {"body": body}, as_json=as_json)
+            return
+        try:
+            updated = linear.update_comment(found.id, body)
+        except (
+            LinearAPIError,
+            httpx.InvalidURL,
+            httpx.HTTPError,
+            ValidationError,
+            ValueError,
+        ) as exc:
+            _render_write_failure("comment.update", target, exc, as_json=as_json)
+    if as_json:
+        typer.echo(
+            json.dumps(
+                {"applied": True, "id": updated.id, "body": updated.body},
+                indent=2,
+            ),
+        )
+    else:
+        typer.echo(f"Updated comment {_cell(updated.id)}")
+
+
+@comment_app.command(name="delete")
+def comment_delete(
+    comment_id: Annotated[str, typer.Argument(help="Comment id (UUID).")],
+    *,
+    apply: ApplyOpt = False,
+    as_json: JsonOpt = False,
+) -> None:
+    """Delete a comment (irreversible); preview by default, execute with --apply."""
+    with _workflow() as linear:
+        found = _require_comment(linear, comment_id)
+        target = {"id": found.id, **_comment_preview(found)}
+        if not apply:
+            _render_preview("comment.delete", target, {}, as_json=as_json)
+            return
+        try:
+            linear.delete_comment(found.id)
+        except (
+            LinearAPIError,
+            httpx.InvalidURL,
+            httpx.HTTPError,
+            ValidationError,
+            ValueError,
+        ) as exc:
+            _render_write_failure("comment.delete", target, exc, as_json=as_json)
+    if as_json:
+        typer.echo(json.dumps({"applied": True, "id": found.id}, indent=2))
+    else:
+        typer.echo(f"Deleted comment {_cell(found.id)}")
+
+
+app.add_typer(comment_app, name="comment")
 
 
 # Unknown leading tokens are treated as the search term, so queries like
