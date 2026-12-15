@@ -2562,7 +2562,10 @@ def _comment_preview(found: CommentWithIssueFields) -> dict[str, str]:
     }
 
 
-def _require_comment(linear: Any, comment_id: str) -> CommentWithIssueFields:
+def _require_comment(
+    linear: LinearWorkflow,
+    comment_id: str,
+) -> CommentWithIssueFields:
     found = linear.get_comment(comment_id)
     if found is None:
         _fail(f"comment not found: {_cell(comment_id)}")
@@ -2598,7 +2601,10 @@ def comment_update(
     body: Annotated[str | None, typer.Option(help="New body in Markdown.")] = None,
     body_file: Annotated[
         str | None,
-        typer.Option("--body-file", help="Read the body from a file (or - for stdin)."),
+        typer.Option(
+            "--body-file",
+            help="Read the body from a file (or - for stdin).",
+        ),
     ] = None,
     apply: ApplyOpt = False,
     as_json: JsonOpt = False,
@@ -2606,7 +2612,8 @@ def comment_update(
     """Replace a comment's body; preview by default, execute with --apply."""
     body = _read_text_source(body, "--body", body_file, "--body-file")
     if body is None:
-        raise typer.BadParameter("provide --body or --body-file", param_hint="--body")
+        message = "provide --body or --body-file"
+        raise typer.BadParameter(message, param_hint="--body")
     body = _validate_text(body, "--body-file" if body_file else "--body") or ""
     with _workflow() as linear:
         found = _require_comment(linear, comment_id)
@@ -2625,7 +2632,12 @@ def comment_update(
         ) as exc:
             _render_write_failure("comment.update", target, exc, as_json=as_json)
     if as_json:
-        typer.echo(json.dumps({"applied": True, "id": updated.id, "body": updated.body}, indent=2))
+        typer.echo(
+            json.dumps(
+                {"applied": True, "id": updated.id, "body": updated.body},
+                indent=2,
+            ),
+        )
     else:
         typer.echo(f"Updated comment {_cell(updated.id)}")
 
