@@ -1709,8 +1709,13 @@ def _read(
     identifier = _normalize_issue_identifier(identifier)
     with _workflow() as linear:
         match = _resolve_issue(linear, identifier)
+        labelled = linear.get_issue_state_and_labels(match.id)
+    label_names = [n.name for n in labelled.labels.nodes] if labelled else []
     if as_json:
-        typer.echo(json.dumps(_issue_dict(match, fields_value), indent=2))
+        data = _issue_dict(match, fields_value)
+        if fields_value is None:
+            data["labels"] = label_names
+        typer.echo(json.dumps(data, indent=2))
         return
     typer.echo(f"{_cell(match.identifier)}: {_cell(match.title)}")
     typer.echo(f" url: {_cell(match.url)}")
@@ -1718,6 +1723,7 @@ def _read(
     typer.echo(f" priority: {_priority_label(match.priority)}")
     typer.echo(f" assignee: {_cell(match.assignee.name) if match.assignee else '-'}")
     typer.echo(f" id: {_cell(match.id)}")
+    typer.echo(f" labels: {', '.join(_cell(n) for n in label_names) or '-'}")
     if match.description:
         typer.echo(" description:")
         for line in _clean(match.description).splitlines():
