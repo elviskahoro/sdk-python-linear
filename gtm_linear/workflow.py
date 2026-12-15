@@ -131,6 +131,13 @@ class LinearWorkflow:
     def get_issue(self, issue_id: str) -> IssueFields | None:
         return self._run(self.get_issue_async(issue_id))
 
+    async def get_comment_async(self, comment_id: str) -> CommentWithIssueFields | None:
+        return await self._queries.get_comment(comment_id)
+
+    @_sync_doc(LinearQueries.get_comment)
+    def get_comment(self, comment_id: str) -> CommentWithIssueFields | None:
+        return self._run(self.get_comment_async(comment_id))
+
     async def list_issues_async(
         self,
         team_id: str,
