@@ -10,12 +10,14 @@ on:
     # repo + branch pattern, never author). See the integration-tests task.
     # The release workflow's bot-authored `release/v*` PRs are admitted too:
     # this check is required on main, and without it those PRs never merge.
+    # Dosu's docs PRs (`dosu/*` branches by `dosubot[bot]`) are admitted for
+    # the same reason: the required check otherwise stays pending forever.
     pull_request:
       init:
         commit-sha: ${{ event.git.sha }}
         repository: https://github.com/elviskahoro/sdk-python-linear.git
         event-type: pull_request
-      if: ${{ event.github.pull_request.pull_request.user.login == 'elviskahoro' || (event.github.pull_request.pull_request.user.login == 'github-actions[bot]' && event.git.branch =~ '^release/v') }}
+      if: ${{ event.github.pull_request.pull_request.user.login == 'elviskahoro' || (event.github.pull_request.pull_request.user.login == 'github-actions[bot]' && event.git.branch =~ '^release/v') || (event.github.pull_request.pull_request.user.login == 'dosubot[bot]' && event.git.branch =~ '^dosu/') }}
   cron:
     - key: weekly-integration-tests
       schedule: 17 7 * * 1
