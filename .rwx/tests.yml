@@ -64,7 +64,7 @@ tasks:
       repository: ${{ init.repository }}
       ref: ${{ init.commit-sha }}
       # Source workflow used actions/checkout with its default fetch-depth: 1;
-      # nothing in the test suite or the two --check scripts reads git
+      # nothing in the test suite or the three --check scripts reads git
       # history, so git/clone's default shallow fetch matches. The repo is
       # public, so no github-token is needed (gtm-sdk's .rwx configs need one
       # only because that repo is private).
@@ -201,7 +201,7 @@ tasks:
       done
       exit 1
 
-  # Layer C: pytest + the two --check scripts run inside Dagger (ci/main.py).
+  # Layer C: pytest + the three --check scripts run inside Dagger (ci/main.py).
   # Records the exit code instead of failing so failing runs still reach the
   # Trunk upload; `test` re-fails below. Source changes invalidate only this
   # task and the ones after it.

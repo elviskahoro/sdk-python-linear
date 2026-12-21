@@ -83,6 +83,7 @@ idle. Authenticate per command with
 rwx sandbox exec -- uv run pytest -q                                # test suite (network tests deselected)
 rwx sandbox exec -- uv run python scripts/gen_operations.py --check # operations/*.graphql vs _spec.toml
 rwx sandbox exec -- uv run python scripts/codegen.py --check        # generated models vs pinned schema
+rwx sandbox exec -- uv run python scripts/gen_filters.py --check    # generated filter models vs pinned schema
 rwx run .rwx/lint.yml --wait                                         # lint/format: Trunk runs ONLY via RWX
 rwx sandbox reset                                                   # discard sandbox state and start fresh
 ```

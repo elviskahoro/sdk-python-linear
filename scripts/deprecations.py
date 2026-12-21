@@ -1,7 +1,8 @@
 """One definition of "deprecated" for the generation pipeline.
 
-Both ``gen_operations.py`` (spec time) and ``codegen.py`` (model time), plus the
-schema-drift test, call :func:`find_deprecations`, so they cannot disagree.
+``gen_operations.py`` (spec time), ``codegen.py`` (model time), ``gen_filters.py``
+(filters), and the schema-drift test call :func:`find_deprecations`, so they
+cannot disagree.
 Members are keyed ``Type.member``; list ones that are knowingly kept in
 ``allow_deprecated`` at the top of ``operations/_spec.toml``.
 """
@@ -51,11 +52,17 @@ def find_deprecations(
     schema: GraphQLSchema,
     operations: list[tuple[str, str]],
     opaque_inputs: Collection[str] = frozenset(),
+    input_roots: Collection[str] = frozenset(),
 ) -> list[str]:
     """Report deprecated fields, arguments, enum values and input fields in use.
 
     Entries look like ``op.graphql: Type.field (reason)``; anything listed in
     ``allow_deprecated`` in ``operations/_spec.toml`` is skipped.
+
+    ``input_roots`` additionally walks the named input types' whole closure
+    (labelled ``filters``): gen_filters.py generates models for inputs no
+    operation document references by field, so the operation walk never
+    reaches them, and codegen.py skips them via ``OPAQUE_INPUTS``.
     """
     allowed = deprecation_allowlist()
     found: set[str] = set()
@@ -74,6 +81,11 @@ def find_deprecations(
                 if field.deprecation_reason is not None:
                     note(op, f"{named.name}.{fname}", field.deprecation_reason)
                 walk_input(op, field.type, seen)
+
+    for root in input_roots:
+        root_type = schema.get_type(root)
+        if root_type is not None:
+            walk_input("filters", root_type, set())
 
     for name, text in operations:
         document = parse(text)
