@@ -24,7 +24,7 @@ appear in a production schema. Each is worked around below and tagged BUG-n:
   BUG-2  (fixed in strawberry 0.336; descriptions are no longer scrubbed.)
   BUG-3  Enum values that are Python keywords emit `continue = "continue"`.
   BUG-4  The `JSON` scalar is emitted as `strawberry.JSON`, which does not exist.
-  BUG-5  Definitions are emitted in SDL order, so a default can precede its enum.
+  BUG-5  (fixed in strawberry 0.347.1; inputs now depend on enums used in defaults.)
   BUG-6  Field arguments are dropped, leaving input types unreachable from the
          schema, which makes stage 4 fail on every mutation.
   BUG-8  Custom scalars are emitted as ``X = strawberry.scalar(NewType(...))``, the
@@ -38,7 +38,7 @@ Upstream reports (strawberry-graphql/strawberry), so a Strawberry bump can check
 which workarounds are removable. Catalogue and repros: elviskahoro/sdk-python-linear#147.
 
   BUG-1 #4090, #4093 (PRs)   BUG-2 #4725 (fixed in 0.336)   BUG-3 #4543 (PR)
-  BUG-4 #4378, #4380           BUG-5 #4734                    BUG-6 #4735
+  BUG-4 #4378, #4380           BUG-5 #4734 (fixed 0.347.1)                 BUG-6 #4735
   BUG-8 #4378, #4380         U1 #4744 (fixed in 0.337.2)
   U2 #4742 (_hoist_fragments)   U3 #4741 and U4 #4738 (fixed in 0.337.1)
   U5 #4737 (fixed in 0.340.1)
@@ -442,22 +442,6 @@ def _sanitize_sdl(sdl: str) -> str:
 
     if renamed:
         print(f"  sanitized python-keyword enum values: {renamed}")
-
-    # BUG-5: schema-codegen emits definitions in SDL order. Field *annotations* are
-    # lazy (the output carries `from __future__ import annotations`), but default
-    # values are evaluated at class-creation time, and Linear's sort inputs default
-    # to enum members (`nulls: ... = PaginationNulls.last`). Emitting scalars and
-    # enums first is therefore sufficient: nothing else can appear in a default.
-    # Annotated against the AST base class so the `type(d)` lookup below accepts
-    # every definition kind without pyright narrowing complaints.
-    order: dict[type[gql_ast.Node], int] = {
-        gql_ast.ScalarTypeDefinitionNode: 0,
-        gql_ast.EnumTypeDefinitionNode: 1,
-        gql_ast.InputObjectTypeDefinitionNode: 2,
-        gql_ast.InterfaceTypeDefinitionNode: 3,
-        gql_ast.UnionTypeDefinitionNode: 4,
-    }
-    definitions.sort(key=lambda d: order.get(type(d), 5))
 
     document = gql_ast.DocumentNode(definitions=tuple(definitions))
     return print_ast(document)
