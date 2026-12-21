@@ -1,0 +1,46 @@
+.roborev.toml
+  h_2de9cc37cded86 15-17,20-21
+.rwx/tests.yml
+  h_2de9cc37cded86 67,204
+.trunk/trunk.yaml
+  h_2de9cc37cded86 275-277
+AGENTS.md
+  h_2de9cc37cded86 86
+ci/README.md
+  h_2de9cc37cded86 8
+ci/main.py
+  h_2de9cc37cded86 126-128
+gtm_linear/_generated_filters/__init__.py
+  h_2de9cc37cded86 1-2881
+gtm_linear/models.py
+  h_2de9cc37cded86 34-48
+gtm_linear/queries.py
+  h_2de9cc37cded86 177-195,208,735,745-751,765,784,799-801,811,827,1387,1395-1398,1414,1453,1463-1465,1520,1528-1530
+gtm_linear/workflow.py
+  h_2de9cc37cded86 48,530,627,690,701,721,738,763,781,800,817,866,881
+pyrefly.toml
+  h_2de9cc37cded86 17-18
+scripts/deprecations.py
+  h_2de9cc37cded86 3-5,55,61-65,85-89
+scripts/gen_filters.py
+  h_2de9cc37cded86 1-343
+tach.toml
+  h_2de9cc37cded86 91-99,144,174,193,363-457,478
+tests/test_codegen_is_current.py
+  h_2de9cc37cded86 37-46
+tests/test_queries.py
+  h_2de9cc37cded86 561-622
+tests/test_workflow.py
+  h_2de9cc37cded86 425-447
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "ebdb65a18e7cd4bb25164f4097d0336d508238cb",
+  "prompts": {},
+  "humans": {
+    "h_2de9cc37cded86": {
+      "author": "elvis kahoro <github@elvis.ai>"
+    }
+  }
+}
