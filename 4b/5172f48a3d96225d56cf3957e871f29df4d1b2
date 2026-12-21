@@ -1,0 +1,18 @@
+.roborev.toml
+  h_2de9cc37cded86 10
+.rwx/pullfrog.yml
+  h_2de9cc37cded86 63
+.rwx/roborev.yml
+  h_2de9cc37cded86 38
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "4b5172f48a3d96225d56cf3957e871f29df4d1b2",
+  "prompts": {},
+  "humans": {
+    "h_2de9cc37cded86": {
+      "author": "elvis kahoro <github@elvis.ai>"
+    }
+  }
+}
