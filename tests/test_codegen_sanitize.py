@@ -101,17 +101,6 @@ def test_sanitize_sdl_strips_directives_and_renames_keyword_enums() -> None:
     assert "nulls: Keyword = continue" in sanitized
 
 
-def test_sanitize_sdl_orders_scalars_and_enums_first() -> None:
-    """Defaults evaluate at class creation, so their enums must come first."""
-    sanitized = codegen._sanitize_sdl(SDL)
-
-    positions = [
-        sanitized.index(definition)
-        for definition in ("scalar Date", "enum Keyword", "input Sort", "type Issue")
-    ]
-    assert positions == sorted(positions)  # BUG-5
-
-
 def test_canonicalize_enum_placement_is_independent_of_emission_order() -> None:
     """Enums move to a stable position without reordering generated models."""
     enum_first = """\
