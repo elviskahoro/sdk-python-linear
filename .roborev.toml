@@ -7,7 +7,7 @@
 agent = "pi"
 # Default for local runs. The roborev package overrides it per attempt from the
 # code-review vault var GATEWAY_MODELS.
-model = "vercel/deepseek/deepseek-v4.1-flash-1017"
+model = "vercel/nvidia/nemotron-3.5-lightning-free"
 
 review_guidelines = """
 - Everything under gtm_linear/_generated/ is produced
