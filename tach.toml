@@ -91,10 +91,7 @@ depends_on = ["gtm_linear.models"]
 [[modules]]
 path = "gtm_linear._generated_filters"
 layer = "generated"
-visibility = [
-  "gtm_linear.queries",
-  "gtm_linear.workflow",
-]
+visibility = ["gtm_linear.queries", "gtm_linear.workflow"]
 depends_on = ["gtm_linear.models"]
 
 [[modules]]

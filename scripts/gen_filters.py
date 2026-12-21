@@ -147,7 +147,17 @@ class _Emitter:
         # generators cannot drift on what a Linear scalar means in Python.
         mapped = PydanticPlugin.SCALARS_TO_PYTHON_TYPES.get(type_.name)
         if mapped is not None:
-            for module, name in PydanticPlugin._imports_for(mapped):  # noqa: SLF001
+            # Mirror the plugin's import resolution for its mapped types:
+            # explicit ``imports`` when present, else the scalar's module.
+            explicit = getattr(mapped, "imports", None)
+            imports = (
+                explicit
+                if explicit is not None
+                else [(mapped.module, mapped.type)]
+                if mapped.module
+                else []
+            )
+            for module, name in imports:
                 self._add_import(module, name)
             return mapped.type
         if type_.name in BUILTIN_SCALARS:
