@@ -1,0 +1,16 @@
+scripts/gen_filters.py
+  h_2de9cc37cded86 150-160
+tach.toml
+  h_2de9cc37cded86 94
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "b2f3ba5ab310427e45b6b13fcf844411e69e2e0e",
+  "prompts": {},
+  "humans": {
+    "h_2de9cc37cded86": {
+      "author": "elvis kahoro <github@elvis.ai>"
+    }
+  }
+}
