@@ -34,6 +34,16 @@ def test_operations_match_spec() -> None:
     )
 
 
+def test_filter_models_match_schema() -> None:
+    """Regenerating the typed filter models must reproduce the committed output."""
+    result = _check("gen_filters.py")
+    assert result.returncode == 0, (
+        "Generated filter models are stale or hand-edited.\n"
+        "Run: uv run python scripts/gen_filters.py\n\n"
+        f"{result.stdout}\n{result.stderr}"
+    )
+
+
 def test_generated_code_matches_schema() -> None:
     """Regenerating from the pinned schema must reproduce the committed output."""
     result = _check("codegen.py")

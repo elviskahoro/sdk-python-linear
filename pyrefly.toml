@@ -14,6 +14,8 @@ project-excludes = [
   "venv/**",
   # Machine-generated; regenerate with scripts/codegen.py rather than fixing here.
   "gtm_linear/_generated/**",
+  # Machine-generated; regenerate with scripts/gen_filters.py rather than fixing here.
+  "gtm_linear/_generated_filters/**",
 ]
 search-path = ["."]
 python-interpreter-path = ".venv/bin/python"

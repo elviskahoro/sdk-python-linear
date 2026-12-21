@@ -31,6 +31,21 @@ class LinearModel(BaseModel):
     )
 
 
+class FilterModel(LinearModel):
+    """Base for the generated filter inputs in ``gtm_linear._generated_filters``.
+
+    Filters are caller-authored, unlike responses: an unknown key is almost
+    always a typo (``lables`` for ``labels``), and ``extra="ignore"`` would
+    silently drop it and broaden the query. ``extra="forbid"`` turns that into
+    a client-side ``ValidationError``. ``defer_build`` keeps the (large,
+    self-referential) filter closure off the import path: pydantic builds each
+    model's core schema on first validation, by which time the generated
+    module is fully loaded and forward references resolve.
+    """
+
+    model_config = ConfigDict(extra="forbid", defer_build=True)
+
+
 def dump_variables(model: BaseModel) -> dict[str, Any]:
     """Serialize a variables or input model the way Linear expects it.
 

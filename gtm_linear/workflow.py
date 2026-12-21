@@ -45,6 +45,7 @@ if TYPE_CHECKING:
         UserLookupFields,
         WorkflowStateFields,
     )
+    from ._generated_filters import IssueFilter
 
 
 T = TypeVar("T")
@@ -526,7 +527,7 @@ class LinearWorkflow:
 
     async def list_issues_page_async(
         self,
-        filter: dict[str, Any] | None = None,  # noqa: A002
+        filter: IssueFilter | dict[str, Any] | None = None,  # noqa: A002
         first: int = 50,
         after: str | None = None,
         order_by: PaginationOrderBy | None = None,
@@ -623,7 +624,7 @@ class LinearWorkflow:
     @_sync_doc(LinearQueries.list_issues_page)
     def list_issues_page(
         self,
-        filter: dict[str, Any] | None = None,  # noqa: A002
+        filter: IssueFilter | dict[str, Any] | None = None,  # noqa: A002
         first: int = 50,
         after: str | None = None,
         order_by: PaginationOrderBy | None = None,
@@ -686,7 +687,7 @@ class LinearWorkflow:
         first: int = 50,
         after: str | None = None,
         *,
-        filter: dict[str, Any] | None = None,  # noqa: A002
+        filter: IssueFilter | dict[str, Any] | None = None,  # noqa: A002
     ) -> SearchIssuesResultSearchIssues:
         return await self._queries.search_issues(term, first, after, filter=filter)
 
@@ -697,7 +698,7 @@ class LinearWorkflow:
         first: int = 50,
         after: str | None = None,
         *,
-        filter: dict[str, Any] | None = None,  # noqa: A002
+        filter: IssueFilter | dict[str, Any] | None = None,  # noqa: A002
     ) -> SearchIssuesResultSearchIssues:
         return self._run(self.search_issues_async(term, first, after, filter=filter))
 
@@ -717,7 +718,7 @@ class LinearWorkflow:
 
     def iter_issues_async(
         self,
-        filter: dict[str, Any] | None = None,  # noqa: A002
+        filter: IssueFilter | dict[str, Any] | None = None,  # noqa: A002
         *,
         page_size: int = 50,
         limit: int | None = None,
@@ -734,7 +735,7 @@ class LinearWorkflow:
 
     def iter_issues(
         self,
-        filter: dict[str, Any] | None = None,  # noqa: A002
+        filter: IssueFilter | dict[str, Any] | None = None,  # noqa: A002
         *,
         page_size: int = 50,
         limit: int | None = None,
@@ -759,7 +760,7 @@ class LinearWorkflow:
 
     async def list_issue_details_page_async(
         self,
-        filter: dict[str, Any] | None = None,  # noqa: A002
+        filter: IssueFilter | dict[str, Any] | None = None,  # noqa: A002
         first: int = 50,
         after: str | None = None,
         order_by: PaginationOrderBy | None = None,
@@ -777,7 +778,7 @@ class LinearWorkflow:
     @_sync_doc(LinearQueries.list_issue_details_page)
     def list_issue_details_page(
         self,
-        filter: dict[str, Any] | None = None,  # noqa: A002
+        filter: IssueFilter | dict[str, Any] | None = None,  # noqa: A002
         first: int = 50,
         after: str | None = None,
         order_by: PaginationOrderBy | None = None,
@@ -796,7 +797,7 @@ class LinearWorkflow:
 
     def iter_issue_details_async(
         self,
-        filter: dict[str, Any] | None = None,  # noqa: A002
+        filter: IssueFilter | dict[str, Any] | None = None,  # noqa: A002
         *,
         page_size: int = 50,
         limit: int | None = None,
@@ -813,7 +814,7 @@ class LinearWorkflow:
 
     def iter_issue_details(
         self,
-        filter: dict[str, Any] | None = None,  # noqa: A002
+        filter: IssueFilter | dict[str, Any] | None = None,  # noqa: A002
         *,
         page_size: int = 50,
         limit: int | None = None,
@@ -862,7 +863,7 @@ class LinearWorkflow:
         *,
         page_size: int = 50,
         limit: int | None = None,
-        filter: dict[str, Any] | None = None,  # noqa: A002
+        filter: IssueFilter | dict[str, Any] | None = None,  # noqa: A002
     ) -> AsyncIterator[IssueSearchResultFields]:
         return self._queries.iter_search_issues(
             term,
@@ -877,7 +878,7 @@ class LinearWorkflow:
         *,
         page_size: int = 50,
         limit: int | None = None,
-        filter: dict[str, Any] | None = None,  # noqa: A002
+        filter: IssueFilter | dict[str, Any] | None = None,  # noqa: A002
     ) -> Iterator[IssueSearchResultFields]:
         """Sync search wrapper that materializes every page before yielding.
 

@@ -422,6 +422,29 @@ def test_sync_facade_uses_injected_key_and_closes_async_session() -> None:
     assert route.calls.last.request.headers["authorization"] == "injected-key"
 
 
+def test_sync_facade_accepts_typed_issue_filter() -> None:
+    from gtm_linear._generated_filters import IDComparator, IssueFilter, TeamFilter
+
+    with respx.mock:
+        route = respx.post(API_URL).mock(
+            return_value=httpx.Response(
+                200,
+                json={
+                    "data": {
+                        "issues": {"nodes": [], "pageInfo": page_info_payload()},
+                    },
+                },
+            ),
+        )
+        with LinearWorkflow("injected-key") as linear:
+            linear.list_issues_page(
+                IssueFilter(team=TeamFilter(id=IDComparator(eq="team-1"))),
+            )
+
+    body = json.loads(route.calls.last.request.content)
+    assert body["variables"]["filter"] == {"team": {"id": {"eq": "team-1"}}}
+
+
 def test_sync_attachment_and_relation_methods_delegate(
     monkeypatch: Any,
 ) -> None:

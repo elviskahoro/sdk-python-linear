@@ -5,7 +5,7 @@
 
 ## Run locally (needs Docker + `dagger` CLI 0.21.8)
 
-    ci/run.sh test           # pytest (+1 retry of failures) + gen_operations/codegen --check
+    ci/run.sh test           # pytest (+1 retry of failures) + gen_operations/codegen/gen_filters --check
     ci/run.sh lean-install   # wheel builds/imports with runtime deps only
     ci/run.sh all
 

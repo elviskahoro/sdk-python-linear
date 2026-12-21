@@ -558,6 +558,68 @@ async def test_list_issues_page_omits_unset_order_by() -> None:
     assert "orderBy" not in body["variables"]
 
 
+async def test_typed_issue_filter_matches_dict_on_the_wire() -> None:
+    from gtm_linear._generated_filters import (
+        IDComparator,
+        IssueFilter,
+        IssueLabelCollectionFilter,
+        IssueLabelFilter,
+        StringComparator,
+        TeamFilter,
+        WorkflowStateFilter,
+    )
+
+    expected = {
+        "team": {"id": {"eq": "team-1"}},
+        "state": {"type": {"nin": ["completed", "canceled"]}},
+        "title": {"containsIgnoreCase": "invoice", "in": ["a", "b"]},
+        "labels": {"some": {"name": {"eq": "inbox"}}},
+        "and": [{"title": {"eq": "second"}}],
+    }
+    typed = IssueFilter(
+        team=TeamFilter(id=IDComparator(eq="team-1")),
+        state=WorkflowStateFilter(
+            type=StringComparator(nin=["completed", "canceled"]),
+        ),
+        title=StringComparator(contains_ignore_case="invoice", in_=["a", "b"]),
+        labels=IssueLabelCollectionFilter(
+            some=IssueLabelFilter(name=StringComparator(eq="inbox")),
+        ),
+        and_=[IssueFilter(title=StringComparator(eq="second"))],
+    )
+    with respx.mock:
+        route = respx.post(API_URL).mock(
+            return_value=httpx.Response(
+                200,
+                json={
+                    "data": {
+                        "issues": {"nodes": [], "pageInfo": page_info_payload()},
+                    },
+                },
+            ),
+        )
+        async with LinearClient(api_key="key") as client:
+            await LinearQueries(client).list_issues_page(expected)
+            await LinearQueries(client).list_issues_page(typed)
+
+    bodies = [json.loads(call.request.content) for call in route.calls]
+    assert bodies[0]["variables"]["filter"] == expected
+    assert bodies[1]["variables"] == bodies[0]["variables"]
+
+
+def test_typed_issue_filter_rejects_unknown_keys() -> None:
+    from pydantic import ValidationError
+
+    from gtm_linear._generated_filters import IssueFilter
+
+    # The typo trap from #154/#199: with extra="ignore" this silently dropped
+    # to {"team": {}} and broadened the query; it must fail client-side.
+    with pytest.raises(ValidationError):
+        IssueFilter.model_validate({"team": {"lables": {"some": {}}}})
+    with pytest.raises(ValidationError):
+        IssueFilter.model_validate({"lables": {}})
+
+
 async def test_list_workflow_states_page_builds_team_filter() -> None:
     with respx.mock:
         route = respx.post(API_URL).mock(

@@ -123,6 +123,9 @@ async def test(src: dagger.Directory, out: Path) -> int:
     checked = checked.with_exec(
         ["uv", "run", "python", "scripts/codegen.py", "--check"],
     )
+    checked = checked.with_exec(
+        ["uv", "run", "python", "scripts/gen_filters.py", "--check"],
+    )
     print(await checked.stdout())
     return 0
 

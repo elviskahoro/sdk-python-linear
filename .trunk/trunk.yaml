@@ -272,6 +272,9 @@ lint:
         # Codegen output. Generated from Linear's SDL by scripts/codegen.py;
         # lint/format fixes belong in the generator, not the generated files.
         - "**/_generated/**"
+        # Filter-model output from scripts/gen_filters.py (same rationale;
+        # the sibling directory does not match the _generated glob above).
+        - "**/_generated_filters/**"
         - "**/*.openapi.json"
         - "**/*.openapi.yaml"
         - "**/*.openapi.yml"
