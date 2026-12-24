@@ -5,6 +5,7 @@ __pycache__/
 dist/
 build/
 .uv/
+.hypothesis/
 .python-version
 .DS_Store
 tmp/
