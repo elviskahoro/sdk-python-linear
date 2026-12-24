@@ -49,6 +49,18 @@ scalar Date
 '''
 
 
+def test_collect_rejects_unknown_field_naming_it() -> None:
+    """U6: _collect no longer pre-validates (strawberry 0.349.0 reports bad
+    operations itself), but an unknown field must still fail here with the
+    field named — not a bare AssertionError or a crash in the type walk."""
+    import pytest
+    from graphql import build_schema
+
+    schema = build_schema("type Query { viewer: User } type User { name: String }")
+    with pytest.raises(SystemExit, match="nmae"):
+        codegen._collect(schema, [("viewer.graphql", "query { viewer { nmae } }")])
+
+
 def test_rebuild_shares_untouched_subtrees() -> None:
     """An override that changes nothing must return the original node."""
     document = parse("query Q { a b }")
