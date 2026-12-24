@@ -37,7 +37,9 @@ class _Conn:
     page_info: _PageInfo
 
 
-def _run(pages: list[list[int]], limit: int | None) -> tuple[list[int], list[str | None]]:
+def _run(
+    pages: list[list[int]], limit: int | None
+) -> tuple[list[int], list[str | None]]:
     """Collect ``paginate`` over scripted pages; return (nodes, cursors seen)."""
     calls: list[str | None] = []
 

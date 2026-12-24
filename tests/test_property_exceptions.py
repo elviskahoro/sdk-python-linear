@@ -63,9 +63,7 @@ def test_graphql_error_code_is_value_iff_string(value: object) -> None:
 def test_codes_collects_only_string_codes_in_order(errors: list[GraphQLError]) -> None:
     exc = LinearAPIError("m", errors=errors)
     assert exc.codes == [
-        code
-        for e in errors
-        if isinstance((code := e.extensions.get("code")), str)
+        code for e in errors if isinstance((code := e.extensions.get("code")), str)
     ]
     assert exc.is_rate_limited == ("RATELIMITED" in exc.codes)
 
@@ -164,9 +162,7 @@ def test_http_error_pickle_round_trip(
 
 @SETTINGS
 @given(message=st.text(max_size=30), errors=_errors)
-def test_api_error_pickle_round_trip(
-    message: str, errors: list[GraphQLError]
-) -> None:
+def test_api_error_pickle_round_trip(message: str, errors: list[GraphQLError]) -> None:
     restored = pickle.loads(pickle.dumps(LinearAPIError(message, errors=errors)))
     assert restored.message == message
     assert restored.errors == errors

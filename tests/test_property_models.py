@@ -25,7 +25,7 @@ class _Probe(LinearModel):
 @SETTINGS
 @given(
     name=st.one_of(st.none(), st.text(max_size=20)),
-    count=st.one_of(st.none(), st.integers(min_value=-10**6, max_value=10**6)),
+    count=st.one_of(st.none(), st.integers(min_value=-(10**6), max_value=10**6)),
     archived=st.one_of(st.none(), st.booleans()),
     set_fields=st.sets(
         st.sampled_from(["display_name", "retry_count", "include_archived"]),
