@@ -85,6 +85,7 @@ rwx sandbox exec -- uv run python scripts/gen_operations.py --check # operations
 rwx sandbox exec -- uv run python scripts/codegen.py --check        # generated models vs pinned schema
 rwx sandbox exec -- uv run python scripts/gen_filters.py --check    # generated filter models vs pinned schema
 rwx run .rwx/lint.yml --wait                                         # lint/format: Trunk runs ONLY via RWX
+rwx sandbox exec -- uvx add-trailing-comma <changed .py files>        # fix add-trailing-comma Trunk fmt failures
 rwx sandbox reset                                                   # discard sandbox state and start fresh
 ```
 
@@ -93,6 +94,20 @@ rwx sandbox reset                                                   # discard sa
 `RWX_ACCESS_TOKEN="$RWX_ACCESS_TOKEN_ELVISKAHORO" rwx run .rwx/lint.yml --wait`
 and read failures with `rwx results <run-id>` / `rwx logs <task-id>`. Fix
 formatting by hand to match what the log reports, then rerun.
+
+Trunk's Python formatter is the `add-trailing-comma@4.0.0` plugin
+(`elviskahoro/oss-linter-trunk-add-trailing-comma`) configured in
+`.trunk/trunk.yaml`, **not `ruff format`** — `ruff format` alone can pass in
+the sandbox while Trunk lint still fails, and the two interact (ruff format
+collapses some multi-line constructs, after which add-trailing-comma expects
+trailing commas on the remaining multi-line defs/calls). When
+`rwx run .rwx/lint.yml --wait` reports `add-trailing-comma` failures (the
+task log says `✖ N unformatted files`; read it with `rwx logs <task-id>`, not
+just the run summary), fix with the sandbox command above
+(`uvx add-trailing-comma <changed .py files>` inside `rwx sandbox exec`, per
+the never-run-locally rule), then rerun lint. The
+`README.md:3:6 trunk/ignore-does-nothing` note is pre-existing and
+non-blocking — do not chase it.
 
 Other sandbox commands: `rwx sandbox start --wait`, `push`, `list`, `stop`.
 Full-pipeline runs: `rwx run .rwx/tests.yml --wait`. Docs:
