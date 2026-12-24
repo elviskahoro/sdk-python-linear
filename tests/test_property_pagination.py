@@ -38,7 +38,7 @@ class _Conn:
 
 
 def _run(
-    pages: list[list[int]], limit: int | None
+    pages: list[list[int]], limit: int | None,
 ) -> tuple[list[int], list[str | None]]:
     """Collect ``paginate`` over scripted pages; return (nodes, cursors seen)."""
     calls: list[str | None] = []
@@ -72,7 +72,7 @@ _pages = st.lists(
 @SETTINGS
 @given(pages=_pages, limit=st.one_of(st.none(), st.integers(min_value=0, max_value=40)))
 def test_paginate_yields_concatenation_truncated_to_limit(
-    pages: list[list[int]], limit: int | None
+    pages: list[list[int]], limit: int | None,
 ) -> None:
     flat = [node for page in pages for node in page]
     got, calls = _run(pages, limit)
@@ -110,7 +110,7 @@ def test_paginate_sticky_cursor_terminates(first: list[int], second: list[int]) 
     has_next=st.booleans(),
 )
 def test_paginate_missing_cursor_or_no_next_page_terminates(
-    nodes: list[int], has_next: bool
+    nodes: list[int], has_next: bool,
 ) -> None:
     calls = 0
 
@@ -160,7 +160,7 @@ def test_paginate_empty_page_stall_raises_after_prefix(prefix: list[int]) -> Non
     limit=st.one_of(st.none(), st.integers(min_value=-20, max_value=20)),
 )
 def test_validate_pagination_options_accepts_exactly_the_valid_region(
-    page_size: int, limit: int | None
+    page_size: int, limit: int | None,
 ) -> None:
     if page_size <= 0:
         # page_size is checked first, whatever limit holds.
@@ -168,7 +168,7 @@ def test_validate_pagination_options_accepts_exactly_the_valid_region(
             validate_pagination_options(page_size, limit)
     elif limit is not None and limit < 0:
         with pytest.raises(
-            ValueError, match="limit must be greater than or equal to zero"
+            ValueError, match="limit must be greater than or equal to zero",
         ):
             validate_pagination_options(page_size, limit)
     else:

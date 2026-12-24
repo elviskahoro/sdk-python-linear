@@ -74,7 +74,7 @@ def test_codes_collects_only_string_codes_in_order(errors: list[GraphQLError]) -
     errors=_errors,
 )
 def test_http_error_rate_limited_iff_429_or_ratelimited(
-    status: int, errors: list[GraphQLError]
+    status: int, errors: list[GraphQLError],
 ) -> None:
     exc = LinearHTTPError("m", status_code=status)
     exc.errors = list(errors)
@@ -84,8 +84,8 @@ def test_http_error_rate_limited_iff_429_or_ratelimited(
 @SETTINGS
 @given(
     seconds=st.floats(
-        min_value=-1e6, max_value=1e6, allow_nan=False, allow_infinity=False
-    )
+        min_value=-1e6, max_value=1e6, allow_nan=False, allow_infinity=False,
+    ),
 )
 def test_retry_after_numeric_header_is_clamped_at_zero(seconds: float) -> None:
     exc = LinearAPIError("m", headers={"retry-after": repr(seconds)})
@@ -117,7 +117,7 @@ def test_retry_after_future_reset_header_counts_down(delta: float) -> None:
     suffix=st.text(max_size=10),
 )
 def test_looks_like_not_found_matches_entity_wording_any_case(
-    entity: str, prefix: str, suffix: str
+    entity: str, prefix: str, suffix: str,
 ) -> None:
     message = f"{prefix}Entity Not Found: {entity}{suffix}"
     assert looks_like_not_found(GraphQLError(message=message), entity=entity)
@@ -129,7 +129,7 @@ def test_looks_like_not_found_matches_entity_wording_any_case(
     message=st.text(max_size=30),
 )
 def test_looks_like_not_found_false_without_the_wording(
-    entity: str, message: str
+    entity: str, message: str,
 ) -> None:
     assume(f"entity not found: {entity}" not in message.lower())
     assume("could not find referenced" not in message.lower())
@@ -149,7 +149,7 @@ def test_looks_like_not_found_false_without_the_wording(
     ),
 )
 def test_http_error_pickle_round_trip(
-    message: str, status: int, body: str, headers: dict[str, str]
+    message: str, status: int, body: str, headers: dict[str, str],
 ) -> None:
     exc = LinearHTTPError(message, status_code=status, body=body, headers=headers)
     restored = pickle.loads(pickle.dumps(exc))  # noqa: S301 - self-built fixture
