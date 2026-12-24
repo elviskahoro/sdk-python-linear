@@ -2,9 +2,10 @@
 
 The pipeline, and why it has this shape:
 
-  1. Validate every ``operations/*.graphql`` against the *full* pinned SDL with
-     graphql-core. This is the real correctness gate; strawberry's own checking
-     is an assert with an unhelpful message.
+  1. No pre-validation pass: strawberry codegen reports a bad operation with
+     the GraphQL errors since 0.349.0 (U6), and
+     ``tests/test_operations_validate.py`` gates the operations against the
+     *full* pinned SDL.
   2. Prune the schema down to only what the operations touch. Pruning by entity
      closure instead would drag in ~548 types, because Linear's schema is densely
      self-referential (Issue -> Team -> IssueConnection -> Issue). Operation-driven

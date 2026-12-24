@@ -111,8 +111,9 @@ include = [
 [tool.uv]
 # Dependency cooldown: ignore packages published in the last 7 days.
 exclude-newer = "7 days"
-# Build-time codegen tool we want to take fixes from promptly (BUG-5 fix, 0.347.1);
-# exempt from the cooldown. Remove the exemption once the pin is older than 7 days.
+# Build-time codegen tool we want to take fixes from promptly (BUG-5 fix, 0.347.1;
+# U6 fix, 0.349.0); exempt from the cooldown. Remove the exemption once the pin
+# is older than 7 days.
 exclude-newer-package = { strawberry-graphql = false }
 # The respx fork prefers `httpx` when installed and falls back to `httpx2`.
 # Drop its transitive `httpx` requirement so it mocks `httpx2`.
