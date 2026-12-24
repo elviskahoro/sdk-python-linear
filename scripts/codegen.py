@@ -42,7 +42,7 @@ which workarounds are removable. Catalogue and repros: elviskahoro/sdk-python-li
   BUG-8 #4378, #4380         U1 #4744 (fixed in 0.337.2)
   U2 #4742 (_hoist_fragments)   U3 #4741 and U4 #4738 (fixed in 0.337.1)
   U5 #4737 (fixed in 0.340.1)
-  U6 #4740 (_collect)        U7 not filed (_run, single --app-dir)
+  U6 #4740 (fixed 0.349.0)  U7 not filed (_run, single --app-dir)
   U8 #4736 (OPAQUE_INPUTS)   U9 #4739 (_canonicalize_enum_placement)
   Operation-model docstrings come from pydantic_plugin.py, not codegen: #4743.
 
@@ -83,7 +83,6 @@ from graphql import (
     parse,
     print_ast,
     print_type,
-    validate,
     visit,
 )
 from graphql.utilities import get_default_value_ast
@@ -282,8 +281,10 @@ def _collect(
 ) -> tuple[dict[str, set[str]], set[str], set[str]]:
     """Return the object fields, whole types, and opaque inputs the operations touch.
 
-    Operations are validated with graphql-core first because strawberry fails on a
-    bad one with a bare ``AssertionError`` (U6, strawberry#4740).
+    No pre-validation: strawberry codegen raises ``InvalidOperationError`` with
+    the GraphQL errors on a bad operation since 0.349.0 (U6, strawberry#4740),
+    and ``tests/test_operations_validate.py`` gates the operations against the
+    full schema. An unknown field still fails here, naming the field.
     """
     touched: dict[str, set[str]] = {}
     whole: set[str] = set()
@@ -307,14 +308,8 @@ def _collect(
         elif isinstance(type_, (GraphQLEnumType, GraphQLScalarType)):
             whole.add(name)
 
-    for name, text in operations:
+    for _name, text in operations:
         document = parse(text)
-        errors = validate(schema, document)
-        if errors:
-            messages = "\n".join(f"    {e.message}" for e in errors)
-            msg = f"{name} does not validate against the schema:\n{messages}"
-            raise SystemExit(msg)
-
         type_info = TypeInfo(schema)
 
         # _Collector takes type_info via its constructor so the binding is
@@ -947,7 +942,7 @@ def generate(generated_out: Path) -> None:
     composed = [(p.name, _compose(p, fragments)) for p in paths]
 
     schema = build_schema(SCHEMA_FILE.read_text())
-    print(f"validating {len(composed)} operation(s) against the pinned schema")
+    print(f"collecting schema types touched by {len(composed)} operation(s)")
     touched, whole, opaque = _collect(schema, composed)
     deprecated = _deprecations(schema, composed)
     if deprecated:
