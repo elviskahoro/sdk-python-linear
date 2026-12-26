@@ -115,6 +115,7 @@ from ._generated.CliUpdateProject import (
 from ._generated.CreateIssue import IssueCreateInput
 from ._generated.ListIssues import PaginationOrderBy
 from ._generated.UpdateIssue import IssueUpdateInput
+from ._generated.fragments import IssueSearchResultFields
 from .agent_search import (
     dedupe_issues_by_id,
     expand_query_terms,
@@ -148,7 +149,6 @@ if TYPE_CHECKING:
         CommentWithIssueFields,
         IssueContextCommentFields,
         IssueFields,
-        IssueSearchResultFields,
         PageInfoFields,
     )
 
@@ -420,6 +420,7 @@ _ISSUE_FIELDS = (
     "assignee",
     "id",
     "project",
+    "team",
 )
 
 
@@ -453,7 +454,6 @@ def _issue_dict(
     # dict[str, str] | None``) does not collide with the declared return type
     # — dict is invariant in its value type, so the join is not assignable to
     # ``dict[str, object]`` on return.
-    issue_team: Any = getattr(issue, "team", None)
     full: dict[str, object] = {
         "identifier": issue.identifier,
         "title": issue.title,
@@ -471,15 +471,17 @@ def _issue_dict(
             if issue.project
             else None
         ),
-        "team": (
-            {"id": issue_team.id, "key": issue_team.key}
-            if issue_team is not None
-            else None
-        ),
     }
+    team_entry: dict[str, str] | None
+    if isinstance(issue, IssueSearchResultFields):
+        team_entry = {"id": issue.team.id, "key": issue.team.key}
+    else:
+        team_entry = None
     if fields is None:
+        if team_entry is not None:
+            full["team"] = team_entry
         return full
-    return {name: full[name] for name in fields}
+    return {name: team_entry if name == "team" else full[name] for name in fields}
 
 
 def _priority_label(priority: float | None) -> str:

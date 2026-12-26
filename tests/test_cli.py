@@ -1068,6 +1068,7 @@ def test_issue_json_lists_issue_dicts() -> None:
     assert payload[0]["identifier"] == "ENG-1"  # noqa: S101
     assert payload[0]["state"] == "In Progress"  # noqa: S101
     assert payload[0]["assignee"] == "Alice"  # noqa: S101
+    assert "team" not in payload[0]  # noqa: S101
 
 
 def _operation_names(route: respx.Route) -> list[str]:
@@ -2472,7 +2473,9 @@ def test_search_json_lists_issue_dicts() -> None:
         respx.post(API_URL).mock(side_effect=_graphql_router())
         result = runner.invoke(app, ["search", "zotero", "--json"], env=AUTH)
     assert result.exit_code == 0  # noqa: S101
-    assert json.loads(result.stdout)[0]["title"] == "Hello"  # noqa: S101
+    payload = json.loads(result.stdout)[0]
+    assert payload["title"] == "Hello"  # noqa: S101
+    assert payload["team"] == {"id": "team-1", "key": "ENG"}  # noqa: S101
 
 
 def test_json_includes_project_by_default() -> None:
