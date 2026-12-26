@@ -605,6 +605,15 @@ class IssueSearchResultFieldsProject(LinearModel):
     """The name of the project."""
 
 
+class IssueSearchResultFieldsTeam(LinearModel):
+    """A team is the primary organizational unit in Linear. Issues belong to teams, and each team has its own workflow states, cycles, labels, and settings. Teams can be public (visible to all workspace members), private (visible only to team members), or restricted (visible only within an enclosing private-team boundary). Teams can also have sub-teams that inherit settings from their parent."""
+
+    id: str
+    """The unique identifier of the entity."""
+    key: str
+    """The team's unique key, used as a prefix in issue identifiers (e.g., 'ENG' in 'ENG-123') and in URLs."""
+
+
 class IssueSearchResultFields(LinearModel):
     """GraphQL type: IssueSearchResult."""
 
@@ -626,3 +635,5 @@ class IssueSearchResultFields(LinearModel):
     """The user to whom the issue is assigned. Null if the issue is unassigned."""
     project: Optional[IssueSearchResultFieldsProject]
     """The project that the issue is associated with. Null if the issue is not part of any project."""
+    team: IssueSearchResultFieldsTeam
+    """The team that the issue belongs to. Every issue must belong to exactly one team, which determines the available workflow states, labels, and other team-specific configuration."""

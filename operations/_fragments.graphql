@@ -234,6 +234,10 @@ fragment IssueSearchResultFields on IssueSearchResult {
     id
     name
   }
+  team {
+    id
+    key
+  }
 }
 
 fragment ProjectFields on Project {

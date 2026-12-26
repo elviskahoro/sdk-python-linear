@@ -13,6 +13,7 @@ from typer.testing import CliRunner
 
 from gtm_linear.cli import PROJECT_DESCRIPTION_MAX, app
 from tests.conftest import API_URL, issue_payload, page_info_payload
+from tests.test_cli import search_result_payload
 
 runner = CliRunner()
 AUTH = {"LINEAR_API_KEY": "lin_api_test"}
@@ -85,9 +86,14 @@ def _router(
         elif op in {"ListIssues", "SearchIssues"}:
             page = int(variables.get("after") or 0)
             field = "issues" if op == "ListIssues" else "searchIssues"
+            node = (
+                search_result_payload(f"iss-{page}")
+                if op == "SearchIssues"
+                else issue_payload(f"iss-{page}")
+            )
             data = {
                 field: {
-                    "nodes": [issue_payload(f"iss-{page}")],
+                    "nodes": [node],
                     "pageInfo": page_info_payload(
                         has_next=page + 1 < pages,
                         end=str(page + 1),
@@ -359,7 +365,14 @@ def test_project_unknown_name_is_a_usage_error() -> None:
         respx.post(API_URL).mock(
             return_value=httpx.Response(
                 200,
-                json={"data": {"projects": {"nodes": []}}},
+                json={
+                    "data": {
+                        "projects": {
+                            "nodes": [],
+                            "pageInfo": page_info_payload(),
+                        },
+                    },
+                },
             ),
         )
         result = runner.invoke(app, ["project", "Nope"], env=AUTH)
