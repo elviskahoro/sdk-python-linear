@@ -403,12 +403,14 @@ def test_sync_facade_uses_injected_key_and_closes_async_session() -> None:
                 200,
                 json={
                     "data": {
-                        "viewer": {
-                            "id": "u",
-                            "name": "N",
-                            "email": "e",
-                            "active": True,
-                        },
+                            "viewer": {
+                                "id": "u",
+                                "name": "N",
+                                "email": "e",
+                                "active": True,
+                                "isAssignable": True,
+                                "app": False,
+                            },
                     },
                 },
             ),

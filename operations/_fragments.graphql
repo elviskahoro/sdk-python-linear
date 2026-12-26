@@ -6,6 +6,8 @@ fragment UserFields on User {
   name
   email
   active
+  isAssignable
+  app
 }
 
 fragment TeamFields on Team {
@@ -270,6 +272,8 @@ fragment UserLookupFields on User {
   name
   displayName
   email
+  isAssignable
+  app
 }
 
 fragment IssueLabelRefFields on IssueLabel {

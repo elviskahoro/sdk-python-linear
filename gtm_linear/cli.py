@@ -20,6 +20,8 @@ Usage:
     gtm-linear issues --team ENG --all --priority High --assignee me
     gtm-linear issue ENG-123
     gtm-linear issue create --team ENG --title "Investigate alert"
+    gtm-linear issue create-batch --team ENG Title1 Title2 --state Todo --priority 2
+    gtm-linear issue triage ENG-1 ENG-2 --state Todo --priority 2 --assignee me
     gtm-linear issue create --team ENG --title "Plan" --description-file plan.md
     gtm-linear issue update ENG-123 --priority 2 --apply
     gtm-linear issue update ENG-123 ENG-124 --state Done --apply
@@ -251,6 +253,7 @@ issue_app = typer.Typer(
 # Linear's page-size ceiling for issue connections; --limit is validated to
 # this range at parse time (see the option definitions below).
 MAX_PAGE_SIZE = 100
+MAX_BATCH_ISSUES = 50
 
 # Width of the key column in the `teams` listing.
 TEAM_KEY_WIDTH = 10
@@ -1424,9 +1427,36 @@ def _raw_connection_page(
     )
 
 
+def _assignable_alternative(linear: LinearWorkflow) -> str:
+    viewer = linear.get_viewer()
+    return f"try --assignee me ({viewer.name})"
+
+
+def _ensure_assignable_assignee(
+    linear: LinearWorkflow,
+    user_id: str,
+    *,
+    option: str,
+    label: str | None = None,
+) -> None:
+    """Reject bots and other users Linear marks non-assignable before a write."""
+    user = linear.get_user(user_id)
+    if user is None:
+        _fail(f"no Linear user with id {user_id!r}")
+    if user.is_assignable:
+        return
+    display = label or user.name
+    kind = "application user" if user.app else "user"
+    message = (
+        f"{display!r} is a non-assignable {kind}; {_assignable_alternative(linear)}"
+    )
+    raise typer.BadParameter(message, param_hint=option)
+
+
 def _resolve_user(linear: LinearWorkflow, value: str, option: str) -> str:
     """Resolve `me`, a UUID, an email, or a name/display name to a user id."""
     if _UUID_RE.fullmatch(value):
+        _ensure_assignable_assignee(linear, value, option=option)
         return value
     if value.casefold() == "me":
         return linear.get_viewer().id
@@ -1479,6 +1509,12 @@ def _resolve_user(linear: LinearWorkflow, value: str, option: str) -> str:
                     fg=typer.colors.YELLOW,
                     err=True,
                 )
+                _ensure_assignable_assignee(
+                    linear,
+                    picked.entity_id,
+                    option=option,
+                    label=picked.label,
+                )
                 return picked.entity_id
             message = f"no user matching {value!r}; closest: {_fuzzy_candidate_labels(ranked)}"
             raise typer.BadParameter(message, param_hint=option)
@@ -1488,7 +1524,18 @@ def _resolve_user(linear: LinearWorkflow, value: str, option: str) -> str:
         names = [f"{n.get('name')} <{n.get('email')}> ({n['id']})" for n in nodes]
         message = f"ambiguous user {value!r}; candidates: {_candidates(names)}"
         raise typer.BadParameter(message, param_hint=option)
-    return nodes[0]["id"]
+    user_id = nodes[0]["id"]
+    assignable = nodes[0].get("isAssignable", nodes[0].get("is_assignable"))
+    if assignable is False:
+        label = str(nodes[0].get("displayName") or nodes[0].get("name") or user_id)
+        kind = "application user" if nodes[0].get("app") else "user"
+        message = (
+            f"{label!r} is a non-assignable {kind}; {_assignable_alternative(linear)}"
+        )
+        raise typer.BadParameter(message, param_hint=option)
+    if assignable is not True:
+        _ensure_assignable_assignee(linear, user_id, option=option)
+    return user_id
 
 
 def _resolve_workflow_state(
@@ -2113,6 +2160,13 @@ def _prepare_issue_create(
     }
     if label_names:
         target["labels"] = label_names
+    if assignee_id is not None:
+        _ensure_assignable_assignee(
+            linear,
+            assignee_id,
+            option="--assignee",
+            label=assignee_display or assignee,
+        )
     resolved_intent = format_resolved_intent(
         [
             f"Create {resolved_team.key} issue {title!r}",
@@ -2122,6 +2176,214 @@ def _prepare_issue_create(
         ],
     )
     return _IssueCreatePlan(issue_input, payload, target, resolved_intent)
+
+
+@dataclass(frozen=True)
+class _IssueCreateBatchPlan:
+    issue_inputs: list[IssueCreateInput]
+    payloads: list[dict[str, Any]]
+    target: dict[str, Any]
+    resolved_intent: str
+
+
+def _prepare_issue_create_batch(
+    linear: LinearWorkflow,
+    *,
+    team: str,
+    titles: list[str],
+    description: str | None,
+    priority: int | None,
+    assignee_id: str | None,
+    project_id: str | None,
+    state_id: str | None,
+    assignee: str | None,
+    state: str | None,
+    project: str | None,
+    labels: list[str] | None,
+) -> _IssueCreateBatchPlan:
+    """Resolve shared create fields once, then clone the input per title."""
+    first = _prepare_issue_create(
+        linear,
+        team=team,
+        title=titles[0],
+        description=description,
+        priority=priority,
+        assignee_id=assignee_id,
+        project_id=project_id,
+        state_id=state_id,
+        assignee=assignee,
+        state=state,
+        project=project,
+        labels=labels,
+    )
+    inputs = [first.issue_input]
+    payloads = [first.payload]
+    for title in titles[1:]:
+        issue_input = first.issue_input.model_copy(update={"title": title})
+        inputs.append(issue_input)
+        payloads.append(
+            issue_input.model_dump(mode="json", by_alias=True, exclude_unset=True),
+        )
+    intent_parts = first.resolved_intent.removesuffix(
+        " — preview (use --apply to execute)",
+    ).split(", ")
+    intent_parts[0] = f"Create {len(titles)} issues on {first.target['teamKey']}"
+    target: dict[str, Any] = {
+        **first.target,
+        "count": len(titles),
+        "titles": titles,
+    }
+    return _IssueCreateBatchPlan(
+        issue_inputs=inputs,
+        payloads=payloads,
+        target=target,
+        resolved_intent=format_resolved_intent(intent_parts),
+    )
+
+
+@issue_app.command("create-batch")
+def create_batch(
+    titles: Annotated[
+        list[str] | None,
+        typer.Argument(help="Issue title(s); more may be added via --titles-file."),
+    ] = None,
+    *,
+    titles_file: Annotated[
+        str | None,
+        typer.Option(
+            "--titles-file",
+            help="Read titles from this file, one per line (or - for stdin).",
+        ),
+    ] = None,
+    team: Annotated[
+        str,
+        typer.Option(
+            callback=_normalize_team_key,
+            help="Team key, e.g. ENG (any casing).",
+        ),
+    ],
+    description: Annotated[
+        str | None,
+        typer.Option(help="Shared Markdown description for every issue."),
+    ] = None,
+    description_file: Annotated[
+        str | None,
+        typer.Option(
+            "--description-file",
+            help="Read the description from this file (or - for stdin).",
+        ),
+    ] = None,
+    priority: Annotated[
+        int | None,
+        typer.Option(min=0, max=4, help="Shared priority 0-4; 0 means no priority."),
+    ] = None,
+    assignee_id: Annotated[
+        str | None,
+        typer.Option("--assignee-id", help="Shared Linear user UUID."),
+    ] = None,
+    project_id: Annotated[
+        str | None,
+        typer.Option("--project-id", help="Shared Linear project UUID."),
+    ] = None,
+    state_id: Annotated[
+        str | None,
+        typer.Option("--state-id", help="Shared workflow-state UUID."),
+    ] = None,
+    assignee: Annotated[
+        str | None,
+        typer.Option("--assignee", help="Shared friendly assignee."),
+    ] = None,
+    state: Annotated[
+        str | None,
+        typer.Option("--state", help="Shared friendly workflow state name (or UUID)."),
+    ] = None,
+    project: Annotated[
+        str | None,
+        typer.Option("--project", help="Shared friendly project name (or UUID)."),
+    ] = None,
+    labels: Annotated[
+        list[str] | None,
+        typer.Option("--label", help="Shared label name or UUID (repeatable)."),
+    ] = None,
+    apply: ApplyOpt = False,
+    as_json: JsonOpt = False,
+) -> None:
+    """Create several issues with shared triage defaults; one preview, one batch mutation."""
+    collected = _collect_titles(titles, titles_file)
+    description = _validate_text(
+        _read_text_source(
+            description,
+            "--description",
+            description_file,
+            "--description-file",
+        ),
+        "--description-file" if description_file is not None else "--description",
+    )
+    assignee_id = _validate_text(assignee_id, "--assignee-id")
+    project_id = _validate_text(project_id, "--project-id")
+    state_id = _validate_text(state_id, "--state-id")
+    assignee = _validate_text(assignee, "--assignee")
+    state = _validate_text(state, "--state")
+    project = _validate_text(project, "--project")
+    assignee = _friendly_or_id(assignee, assignee_id, "--assignee", "--assignee-id")
+    state = _friendly_or_id(state, state_id, "--state", "--state-id")
+    project = _friendly_or_id(project, project_id, "--project", "--project-id")
+
+    with _workflow() as linear:
+        plan = _prepare_issue_create_batch(
+            linear,
+            team=team,
+            titles=collected,
+            description=description,
+            priority=priority,
+            assignee_id=assignee_id,
+            project_id=project_id,
+            state_id=state_id,
+            assignee=assignee,
+            state=state,
+            project=project,
+            labels=labels,
+        )
+        if not apply:
+            summarized = [
+                {k: _summarize_long_string(v) for k, v in payload.items()}
+                for payload in plan.payloads
+            ]
+            _render_preview(
+                "issue.createBatch",
+                plan.target,
+                {"issues": summarized},
+                as_json=as_json,
+                resolved_intent=plan.resolved_intent,
+            )
+            return
+        try:
+            created = linear.batch_create_issues(plan.issue_inputs)
+        except (
+            LinearAPIError,
+            httpx.InvalidURL,
+            httpx.HTTPError,
+            ValidationError,
+        ) as exc:
+            _render_write_failure(
+                "issue.createBatch",
+                plan.target,
+                exc,
+                as_json=as_json,
+            )
+        except ValueError as exc:
+            _render_write_failure(
+                "issue.createBatch",
+                plan.target,
+                exc,
+                as_json=as_json,
+                error_prefix="Linear did not return the created issues",
+            )
+    if as_json:
+        typer.echo(json.dumps([_issue_dict(issue) for issue in created], indent=2))
+        return
+    for issue in created:
+        typer.echo(f"Created {_cell(issue.identifier)}: {_cell(issue.title)}")
 
 
 @issue_app.command()
@@ -2304,6 +2566,47 @@ def _collect_targets(identifiers: list[str] | None, ids_file: str | None) -> lis
     return targets
 
 
+def _collect_titles(
+    titles: list[str] | None,
+    titles_file: str | None,
+) -> list[str]:
+    """Merge positional titles with ``--titles-file`` lines, de-duplicated."""
+    collected: list[str] = []
+    for raw in titles or []:
+        stripped = raw.strip()
+        if stripped:
+            collected.append(stripped)
+    text = _read_text_source(None, "", titles_file, "--titles-file")
+    if text is not None:
+        for line in text.splitlines():
+            stripped = line.strip()
+            if stripped and not stripped.startswith("#"):
+                collected.append(stripped)
+    unique = list(dict.fromkeys(collected))
+    if not unique:
+        message = "provide at least one title or --titles-file"
+        raise typer.BadParameter(message, param_hint="issue create-batch")
+    if len(unique) > MAX_BATCH_ISSUES:
+        message = f"at most {MAX_BATCH_ISSUES} issues per batch"
+        raise typer.BadParameter(message, param_hint="issue create-batch")
+    return unique
+
+
+def _resolve_update_assignee_id(
+    linear: LinearWorkflow,
+    fields: _UpdateFields,
+) -> str | None:
+    """Resolve assignee for update, validating assignability when needed."""
+    if fields.clear_assignee:
+        return None
+    if fields.assignee is not None:
+        return _resolve_user(linear, fields.assignee, "--assignee")
+    if fields.assignee_id is not None:
+        _ensure_assignable_assignee(linear, fields.assignee_id, option="--assignee")
+        return fields.assignee_id
+    return fields.assignee_id
+
+
 def _build_update(
     linear: LinearWorkflow,
     identifier: str,
@@ -2311,11 +2614,9 @@ def _build_update(
 ) -> tuple[IssueFields, IssueUpdateInput, dict[str, Any], dict[str, Any]]:
     """Resolve one issue and its friendly references into an update payload."""
     resolved = _resolve_issue(linear, identifier)
-    assignee_id = fields.assignee_id
+    assignee_id = _resolve_update_assignee_id(linear, fields)
     project_id = fields.project_id
     state_id = fields.state_id
-    if fields.assignee is not None:
-        assignee_id = _resolve_user(linear, fields.assignee, "--assignee")
     if fields.project is not None:
         project_id = _resolve_project(linear, fields.project, "--project")
     # The state and label branches both need the issue's team; fetch it
@@ -2376,9 +2677,9 @@ def _update_item(
     fields: _UpdateFields,
     *,
     apply: bool,
+    operation: str = "issue.update",
 ) -> tuple[dict[str, Any], str]:
     """Run one batch item; return its result envelope and human line."""
-    operation = "issue.update"
     target: dict[str, Any] = {"identifier": _normalize_issue_identifier(identifier)}
     label = identifier
     captured = io.StringIO()
@@ -2467,15 +2768,24 @@ def _update_many(
     *,
     apply: bool,
     as_json: bool,
+    operation: str = "issue.update",
 ) -> None:
     """Apply one update to several issues, reporting each item's outcome.
 
     A failing item is recorded and the rest still run; any failure exits 1.
     """
-    operation = "issue.update"
+    if len(targets) > MAX_BATCH_ISSUES:
+        message = f"at most {MAX_BATCH_ISSUES} issues per batch"
+        raise typer.BadParameter(message, param_hint=operation)
     with _workflow() as linear:
         outcomes = [
-            _update_item(linear, identifier, fields, apply=apply)
+            _update_item(
+                linear,
+                identifier,
+                fields,
+                apply=apply,
+                operation=operation,
+            )
             for identifier in targets
         ]
     results = [result for result, _ in outcomes]
@@ -2718,6 +3028,129 @@ def update(
                 error_prefix="Linear did not return the updated issue",
             )
     _render_issue_result(updated, as_json=as_json, verb="Updated")
+
+
+def _validate_triage_fields(
+    *,
+    state: str | None,
+    state_id: str | None,
+    priority: int | None,
+    assignee: str | None,
+    assignee_id: str | None,
+    project: str | None,
+    project_id: str | None,
+) -> None:
+    if not any(
+        (
+            state,
+            state_id,
+            priority is not None,
+            assignee,
+            assignee_id,
+            project,
+            project_id,
+        ),
+    ):
+        message = (
+            "provide at least one of --state, --priority, --assignee, or --project"
+        )
+        raise typer.BadParameter(message, param_hint="issue triage")
+
+
+@issue_app.command()
+def triage(
+    identifiers: Annotated[
+        list[str] | None,
+        typer.Argument(help="Issue identifiers to triage together."),
+    ] = None,
+    *,
+    ids_file: Annotated[
+        str | None,
+        typer.Option(
+            "--ids-file",
+            help="Read identifiers from this file, one per line (or - for stdin).",
+        ),
+    ] = None,
+    priority: Annotated[
+        int | None,
+        typer.Option(min=0, max=4, help="Priority 0-4."),
+    ] = None,
+    assignee_id: Annotated[
+        str | None,
+        typer.Option("--assignee-id", help="Set the Linear user UUID."),
+    ] = None,
+    project_id: Annotated[
+        str | None,
+        typer.Option("--project-id", help="Set the Linear project UUID."),
+    ] = None,
+    state_id: Annotated[
+        str | None,
+        typer.Option("--state-id", help="Set the workflow-state UUID."),
+    ] = None,
+    assignee: Annotated[
+        str | None,
+        typer.Option(
+            "--assignee",
+            help="Friendly assignee: `me`, email, name, or UUID.",
+        ),
+    ] = None,
+    state: Annotated[
+        str | None,
+        typer.Option("--state", help="Friendly workflow state name (or UUID)."),
+    ] = None,
+    project: Annotated[
+        str | None,
+        typer.Option("--project", help="Friendly project name (or UUID)."),
+    ] = None,
+    apply: ApplyOpt = False,
+    as_json: JsonOpt = False,
+) -> None:
+    """Apply shared status/priority/assignee/project to several issues in one preview."""
+    targets = _collect_targets(identifiers, ids_file)
+    assignee_id = _validate_text(assignee_id, "--assignee-id")
+    project_id = _validate_text(project_id, "--project-id")
+    state_id = _validate_text(state_id, "--state-id")
+    assignee = _validate_text(assignee, "--assignee")
+    state = _validate_text(state, "--state")
+    project = _validate_text(project, "--project")
+    assignee = _friendly_or_id(assignee, assignee_id, "--assignee", "--assignee-id")
+    state = _friendly_or_id(state, state_id, "--state", "--state-id")
+    project = _friendly_or_id(project, project_id, "--project", "--project-id")
+    _validate_triage_fields(
+        state=state,
+        state_id=state_id,
+        priority=priority,
+        assignee=assignee,
+        assignee_id=assignee_id,
+        project=project,
+        project_id=project_id,
+    )
+    fields = _UpdateFields(
+        title=None,
+        description=None,
+        priority=priority,
+        assignee_id=assignee_id,
+        project_id=project_id,
+        state_id=state_id,
+        assignee=assignee,
+        state=state,
+        project=project,
+        labels=None,
+        remove_labels=None,
+        clear_description=False,
+        clear_priority=False,
+        clear_assignee=False,
+        clear_project=False,
+        clear_state=False,
+        clear_labels=False,
+    )
+    _update_many(
+        targets,
+        fields,
+        apply=apply,
+        as_json=as_json,
+        operation="issue.triage",
+    )
 
 
 @issue_app.command()

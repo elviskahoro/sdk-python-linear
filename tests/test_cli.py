@@ -139,6 +139,9 @@ def _graphql_router(
         query = json.loads(request.content)["query"]
         if _named(query, "GetViewer"):
             data: dict[str, Any] = {"viewer": user_payload()}
+        elif _named(query, "GetUser"):
+            user_id = json.loads(request.content)["variables"]["id"]
+            data = {"user": user_payload(user_id)}
         elif _named(query, "CliResolveUser"):
             data = {
                 "users": {
@@ -185,6 +188,20 @@ def _graphql_router(
                 "issueCreate": {
                     "success": True,
                     "issue": issue_payload("created-1"),
+                },
+            }
+        elif _named(query, "BatchCreateIssues"):
+            issues_input = json.loads(request.content)["variables"]["input"]["issues"]
+            created_nodes = []
+            for index, item in enumerate(issues_input):
+                node = issue_payload(f"iss-{index + 1}")
+                node["title"] = item["title"]
+                node["identifier"] = f"ENG-{index + 1}"
+                created_nodes.append(node)
+            data = {
+                "issueBatchCreate": {
+                    "success": True,
+                    "issues": created_nodes,
                 },
             }
         elif "mutation UpdateIssue" in query:
@@ -1119,6 +1136,119 @@ def test_issue_create_json_preview_sends_no_mutation() -> None:
     }
     assert "resolvedIntent" in preview  # noqa: S101
     assert _operation_names(route) == ["GetTeamByKey", "GetTeam"]  # noqa: S101
+
+
+def test_issue_create_batch_preview_lists_shared_payloads() -> None:
+    with respx.mock:
+        route = respx.post(API_URL).mock(side_effect=_graphql_router())
+        result = runner.invoke(
+            app,
+            [
+                "issue",
+                "create-batch",
+                "First",
+                "Second",
+                "--team",
+                "ENG",
+                "--priority",
+                "2",
+                "--json",
+            ],
+            env=AUTH,
+        )
+    assert result.exit_code == 0  # noqa: S101
+    preview = json.loads(result.stdout)
+    assert preview["operation"] == "issue.createBatch"  # noqa: S101
+    assert len(preview["payload"]["issues"]) == 2  # noqa: S101
+    assert "Create 2 issues" in preview["resolvedIntent"]  # noqa: S101
+    assert "CreateIssue" not in _operation_names(route)  # noqa: S101
+
+
+def test_issue_create_batch_apply_uses_batch_mutation() -> None:
+    with respx.mock:
+        route = respx.post(API_URL).mock(side_effect=_graphql_router())
+        result = runner.invoke(
+            app,
+            [
+                "issue",
+                "create-batch",
+                "A",
+                "B",
+                "--team",
+                "ENG",
+                "--apply",
+                "--json",
+            ],
+            env=AUTH,
+        )
+    assert result.exit_code == 0  # noqa: S101
+    assert len(json.loads(result.stdout)) == 2  # noqa: S101
+    assert _operation_names(route) == [  # noqa: S101
+        "GetTeamByKey",
+        "GetTeam",
+        "BatchCreateIssues",
+    ]
+
+
+def test_issue_create_rejects_non_assignable_app_user() -> None:
+    bot = user_payload("bot-1", assignable=False, app=True)
+    bot["displayName"] = "Linear Agent"
+    bot["name"] = "Linear Agent"
+
+    base = _graphql_router()
+
+    def respond(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content)
+        query = body["query"]
+        if _named(query, "CliResolveUser"):
+            return httpx.Response(
+                200,
+                json={"data": {"users": {"nodes": [bot]}}},
+            )
+        return base(request)
+
+    with respx.mock:
+        respx.post(API_URL).mock(side_effect=respond)
+        result = runner.invoke(
+            app,
+            [
+                "issue",
+                "create",
+                "--team",
+                "ENG",
+                "--title",
+                "x",
+                "--assignee",
+                "Linear Agent",
+            ],
+            env=AUTH,
+        )
+    assert result.exit_code == 2  # noqa: S101
+    assert "non-assignable" in result.output  # noqa: S101
+    assert "--assignee me" in result.output  # noqa: S101
+
+
+def test_issue_triage_multi_apply_preview() -> None:
+    with respx.mock:
+        route = respx.post(API_URL).mock(side_effect=_graphql_router())
+        result = runner.invoke(
+            app,
+            [
+                "issue",
+                "triage",
+                "ENG-1",
+                "ENG-2",
+                "--priority",
+                "2",
+                "--json",
+            ],
+            env=AUTH,
+        )
+    assert result.exit_code == 0  # noqa: S101
+    payload = json.loads(result.stdout)
+    assert payload["operation"] == "issue.triage"  # noqa: S101
+    assert len(payload["results"]) == 2  # noqa: S101
+    assert "UpdateIssue" not in _operation_names(route)  # noqa: S101
 
 
 def test_issue_create_human_preview_is_explicitly_dry_run() -> None:
@@ -3111,7 +3241,7 @@ def test_assignee_name_match_and_uuid_passthrough() -> None:
             env=AUTH,
         )
     assert json.loads(passed.stdout)["payload"] == {"assigneeId": uuid}  # noqa: S101
-    assert _ops(route) == ["GetIssue"]  # noqa: S101
+    assert _ops(route) == ["GetIssue", "GetUser"]  # noqa: S101
 
 
 def test_project_name_resolution_on_create() -> None:
@@ -3160,7 +3290,7 @@ def test_id_option_wins_over_friendly_with_note() -> None:
     assert result.exit_code == 0  # noqa: S101
     assert json.loads(result.stdout)["payload"] == {"assigneeId": "u-5"}  # noqa: S101
     assert "--assignee-id takes precedence" in result.output  # noqa: S101
-    assert _ops(route) == ["GetIssue"]  # noqa: S101
+    assert _ops(route) == ["GetIssue", "GetUser"]  # noqa: S101
 
 
 def test_friendly_with_clear_is_usage_error() -> None:
@@ -3347,7 +3477,7 @@ def _comment_node(n: int, body: str = "hello") -> dict[str, Any]:
         "body": body,
         "url": f"https://linear.app/x/comment-{n}",
         "createdAt": f"2025-01-0{n}T00:00:00Z",
-        "user": {"id": "u-1", "name": "Ada", "email": "a@x.io", "active": True},
+        "user": {**user_payload("u-1"), "name": "Ada", "email": "a@x.io"},
         "externalUser": None,
         "parent": None,
     }

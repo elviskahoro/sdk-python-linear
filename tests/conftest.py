@@ -16,13 +16,20 @@ from gtm_linear.client import LinearClient
 API_URL = LinearClient.BASE_URL
 
 
-def user_payload(user_id: str = "u-1") -> dict[str, Any]:
+def user_payload(
+    user_id: str = "u-1",
+    *,
+    assignable: bool = True,
+    app: bool = False,
+) -> dict[str, Any]:
     """A Linear ``User`` as the SDK's UserFields fragment selects it."""
     return {
         "id": user_id,
         "name": "Alice",
         "email": "alice@example.com",
         "active": True,
+        "isAssignable": assignable,
+        "app": app,
     }
 
 
