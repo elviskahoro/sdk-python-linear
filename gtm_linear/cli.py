@@ -3090,7 +3090,8 @@ def triage(
     assignee: Annotated[
         str | None,
         typer.Option(
-            "--assignee", help="Friendly assignee: `me`, email, name, or UUID.",
+            "--assignee",
+            help="Friendly assignee: `me`, email, name, or UUID.",
         ),
     ] = None,
     state: Annotated[
