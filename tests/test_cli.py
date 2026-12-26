@@ -1103,22 +1103,21 @@ def test_issue_create_json_preview_sends_no_mutation() -> None:
         )
     assert result.exit_code == 0  # noqa: S101
     preview = json.loads(result.stdout)
-    assert preview == {  # noqa: S101
-        "applied": False,
-        "operation": "issue.create",
-        "target": {
-            "teamKey": "ENG",
-            "teamName": "Engineering",
-            "teamId": "team-1",
-        },
-        "payload": {
-            "teamId": "team-1",
-            "title": "Investigate alert",
-            "description": "From agent",
-            "priority": 2,
-        },
+    assert preview["applied"] is False  # noqa: S101
+    assert preview["operation"] == "issue.create"  # noqa: S101
+    assert preview["target"] == {  # noqa: S101
+        "teamKey": "ENG",
+        "teamName": "Engineering",
+        "teamId": "team-1",
     }
-    assert _operation_names(route) == ["GetTeamByKey"]  # noqa: S101
+    assert preview["payload"] == {  # noqa: S101
+        "teamId": "team-1",
+        "title": "Investigate alert",
+        "description": "From agent",
+        "priority": 2,
+    }
+    assert "resolvedIntent" in preview  # noqa: S101
+    assert _operation_names(route) == ["GetTeamByKey", "GetTeam"]  # noqa: S101
 
 
 def test_issue_create_human_preview_is_explicitly_dry_run() -> None:
@@ -1133,7 +1132,7 @@ def test_issue_create_human_preview_is_explicitly_dry_run() -> None:
     assert "DRY RUN: no mutation sent" in result.stdout  # noqa: S101
     assert "use --apply to execute" in result.stdout  # noqa: S101
     assert '"title": "Dry run"' in result.stdout  # noqa: S101
-    assert _operation_names(route) == ["GetTeamByKey"]  # noqa: S101
+    assert _operation_names(route) == ["GetTeamByKey", "GetTeam"]  # noqa: S101
 
 
 def test_issue_create_apply_returns_resource_and_mutates() -> None:
@@ -1155,7 +1154,7 @@ def test_issue_create_apply_returns_resource_and_mutates() -> None:
         )
     assert result.exit_code == 0  # noqa: S101
     assert json.loads(result.stdout)["identifier"] == "ENG-1"  # noqa: S101
-    assert _operation_names(route) == ["GetTeamByKey", "CreateIssue"]  # noqa: S101
+    assert _operation_names(route) == ["GetTeamByKey", "GetTeam", "CreateIssue"]  # noqa: S101
     variables = _sent_variables(route, "CreateIssue")
     assert variables == {  # noqa: S101
         "input": {"teamId": "team-1", "title": "Create me"},
@@ -1615,7 +1614,7 @@ def test_write_validation_errors_are_non_interactive_and_pre_request(
             ["issue", "create", "--team", "ENG", "--title", "No team"],
             None,
             "team",
-            ["GetTeamByKey"],
+            ["GetTeamByKey", "CliResolveTeamName", "CliTeams"],
         ),
         (
             ["issue", "update", "ENG-999", "--title", "No issue"],
@@ -1912,7 +1911,7 @@ def test_issues_unknown_team_fails_with_a_clean_error() -> None:
         respx.post(API_URL).mock(side_effect=_graphql_router(team=None))
         result = runner.invoke(app, ["issues", "--team", "NOPE"], env=AUTH)
     assert result.exit_code == 1  # noqa: S101
-    assert "no Linear team with key 'NOPE'" in result.output  # noqa: S101
+    assert "no Linear team with key or name 'NOPE'" in result.output  # noqa: S101
 
 
 @pytest.mark.parametrize(
@@ -2217,6 +2216,49 @@ def test_search_all_with_team_keeps_every_page_filtered_and_json_shape() -> None
     assert set(payload) == {"results", "complete", "truncated"}  # noqa: S101
     assert _sent_variables(route, "SearchIssues")["filter"] == {  # noqa: S101
         "team": {"id": {"eq": "team-1"}},
+    }
+
+
+def test_search_fuzzy_team_name_resolves_near_miss() -> None:
+    extra_team = {"id": "team-2", "key": "MSG", "name": "Email"}
+    inner = _graphql_router(team=TEAM_PAYLOAD)
+
+    def router(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content)
+        query = body["query"]
+        if _named(query, "GetTeam"):
+            team_id = body["variables"]["id"]
+            payload = extra_team if team_id == "team-2" else TEAM_PAYLOAD
+            return httpx.Response(200, json={"data": {"team": payload}})
+        if _named(query, "CliTeams"):
+            return httpx.Response(
+                200,
+                json={
+                    "data": {
+                        "teams": {
+                            "nodes": [TEAM_PAYLOAD, extra_team],
+                            "pageInfo": page_info_payload(),
+                        },
+                    },
+                },
+            )
+        if _named(query, "GetTeamByKey"):
+            return httpx.Response(200, json={"data": {"teams": {"nodes": []}}})
+        if _named(query, "CliResolveTeamName"):
+            return httpx.Response(200, json={"data": {"teams": {"nodes": []}}})
+        return inner(request)
+
+    with respx.mock:
+        route = respx.post(API_URL).mock(side_effect=router)
+        result = runner.invoke(
+            app,
+            ["search", "term", "--team", "emial"],
+            env=AUTH,
+        )
+    assert result.exit_code == 0  # noqa: S101
+    assert "resolved team" in result.stderr  # noqa: S101
+    assert _sent_variables(route, "SearchIssues")["filter"] == {  # noqa: S101
+        "team": {"id": {"eq": "team-2"}},
     }
 
 

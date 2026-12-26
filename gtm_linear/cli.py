@@ -123,6 +123,12 @@ from .exceptions import (
 from .models import dump_variables
 from .pagination import paginate
 from .settings import LinearSettings
+from .entity_resolution import (
+    RankedCandidate,
+    format_resolved_intent,
+    normalize_near_miss,
+    pick_fuzzy_match,
+)
 from .agent_search import (
     dedupe_issues_by_id,
     expand_query_terms,
@@ -638,7 +644,31 @@ def _resolve_team_by_key_or_name(
         "teams",
     )
     if not nodes:
-        _fail(f"no Linear team with key or name {value!r}")
+        choices: list[tuple[str, str, dict[str, str]]] = []
+        for row in _all_team_nodes(linear):
+            key = str(row.get("key") or "")
+            name = str(row.get("name") or "")
+            team_id = str(row["id"])
+            if key:
+                choices.append((key, team_id, {"key": key}))
+            if name:
+                choices.append((name, team_id, {"key": key}))
+        picked, ranked = pick_fuzzy_match(value, choices)
+        if picked is not None:
+            key = picked.extra.get("key") or picked.label
+            typer.secho(
+                f"note: resolved team {value!r} → {picked.label!r}",
+                fg=typer.colors.YELLOW,
+                err=True,
+            )
+            return picked.entity_id, key
+        if not ranked:
+            _fail(f"no Linear team with key or name {value!r}")
+        error_msg = (
+            f"no Linear team with key or name {value!r}; "
+            f"closest: {_fuzzy_candidate_labels(ranked)}"
+        )
+        raise typer.BadParameter(error_msg, param_hint="--team")
     if len(nodes) > 1:
         names = [f"{n.get('name')} ({n.get('key')})" for n in nodes]
         error_msg = f"ambiguous team {value!r}; candidates: {_candidates(names)}"
@@ -1279,13 +1309,11 @@ def issues(
     # the key is non-empty (mirroring the `issue` command's identifier
     # normalization).
     with _workflow() as linear:
-        resolved = linear.get_team_by_key(team)
-        if resolved is None:
-            _fail(f"no Linear team with key {team!r}")
+        team_id, team_key = _resolve_team_by_key_or_name(linear, team)
         issue_filter = _build_team_issue_filter(
             linear,
-            resolved.id,
-            team,
+            team_id,
+            team_key,
             state=state_value,
             priority=priority_value,
             assignee=assignee_value,
@@ -1324,6 +1352,52 @@ _UUID_RE = re.compile(
 
 def _candidates(items: Sequence[str]) -> str:
     return ", ".join(_cell(item) for item in items) or "none"
+
+
+def _fuzzy_candidate_labels(ranked: Sequence[RankedCandidate], limit: int = 5) -> str:
+    return _candidates(
+        [f"{c.label} ({c.score:.0%})" for c in ranked[:limit]],
+    )
+
+
+def _all_team_nodes(linear: LinearWorkflow) -> list[dict[str, Any]]:
+    """Load every team for fuzzy name/key resolution."""
+
+    async def fetch_page(cursor: str | None) -> _RawConnectionPage:
+        data = await linear.client.execute_async(
+            CLI_TEAMS,
+            dump_variables(CliTeamsVariables(first=MAX_PAGE_SIZE, after=cursor)),
+        )
+        return _raw_connection_page(data, CliTeamsResult, "teams")
+
+    nodes, complete, pagination_error = _collect_paginated_sync(
+        linear,
+        fetch_page,
+    )
+    if pagination_error is not None or not complete:
+        _fail("could not load teams for fuzzy resolution")
+    return nodes
+
+
+def _all_project_nodes(linear: LinearWorkflow) -> list[dict[str, Any]]:
+    """Load every project for fuzzy name resolution."""
+
+    async def fetch_page(cursor: str | None) -> _RawConnectionPage:
+        data = await linear.client.execute_async(
+            CLI_LIST_PROJECTS,
+            dump_variables(
+                CliListProjectsVariables(first=MAX_PAGE_SIZE, after=cursor),
+            ),
+        )
+        return _raw_connection_page(data, CliListProjectsResult, "projects")
+
+    nodes, complete, pagination_error = _collect_paginated_sync(
+        linear,
+        fetch_page,
+    )
+    if pagination_error is not None or not complete:
+        _fail("could not load projects for fuzzy resolution")
+    return nodes
 
 
 def _lookup_nodes(
@@ -1380,6 +1454,44 @@ def _resolve_user(linear: LinearWorkflow, value: str, option: str) -> str:
         "users",
     )
     if not nodes:
+        needle = normalize_near_miss(value)
+        if needle:
+            nodes = _lookup_nodes(
+                linear,
+                CLI_RESOLVE_USER,
+                CliResolveUserVariables(
+                    filter={
+                        "or": [
+                            {"name": {"containsIgnoreCase": needle}},
+                            {"displayName": {"containsIgnoreCase": needle}},
+                            {"email": {"containsIgnoreCase": needle}},
+                        ],
+                    },
+                ),
+                CliResolveUserResult,
+                "users",
+            )
+        if nodes:
+            choices = [
+                (
+                    f"{n.get('displayName') or n.get('name')} <{n.get('email')}>",
+                    n["id"],
+                    {"name": str(n.get("name") or "")},
+                )
+                for n in nodes
+            ]
+            picked, ranked = pick_fuzzy_match(value, choices)
+            if picked is not None:
+                typer.secho(
+                    f"note: resolved user {value!r} → {picked.label!r}",
+                    fg=typer.colors.YELLOW,
+                    err=True,
+                )
+                return picked.entity_id
+            message = (
+                f"no user matching {value!r}; closest: {_fuzzy_candidate_labels(ranked)}"
+            )
+            raise typer.BadParameter(message, param_hint=option)
         message = f"no user matching {value!r}"
         raise typer.BadParameter(message, param_hint=option)
     if len(nodes) > 1:
@@ -1429,7 +1541,25 @@ def _resolve_project(linear: LinearWorkflow, value: str, option: str) -> str:
         "projects",
     )
     if not nodes:
-        message = f"no project named {value!r}"
+        choices = [
+            (str(row["name"]), str(row["id"]), {})
+            for row in _all_project_nodes(linear)
+            if row.get("name")
+        ]
+        picked, ranked = pick_fuzzy_match(value, choices)
+        if picked is not None:
+            typer.secho(
+                f"note: resolved project {value!r} → {picked.label!r}",
+                fg=typer.colors.YELLOW,
+                err=True,
+            )
+            return picked.entity_id
+        if not ranked:
+            message = f"no project named {value!r}"
+            raise typer.BadParameter(message, param_hint=option)
+        message = (
+            f"no project named {value!r}; closest: {_fuzzy_candidate_labels(ranked)}"
+        )
         raise typer.BadParameter(message, param_hint=option)
     if len(nodes) > 1:
         names = [f"{n.get('name')} ({n['id']})" for n in nodes]
@@ -1710,6 +1840,7 @@ def _render_preview(
     payload: dict[str, Any],
     *,
     as_json: bool,
+    resolved_intent: str | None = None,
 ) -> None:
     """Show a mutation preview without sending a mutation request."""
     preview = {
@@ -1718,10 +1849,14 @@ def _render_preview(
         "target": target,
         "payload": {k: _summarize_long_string(v) for k, v in payload.items()},
     }
+    if resolved_intent is not None:
+        preview["resolvedIntent"] = resolved_intent
     if as_json:
         typer.echo(json.dumps(preview, indent=2))
         return
     typer.echo("DRY RUN: no mutation sent (use --apply to execute)")
+    if resolved_intent is not None:
+        typer.echo(f"resolved: {resolved_intent}")
     typer.echo(f"operation: {operation}")
     typer.echo(f"target: {json.dumps(target, indent=2)}")
     typer.echo(f"payload: {json.dumps(preview['payload'], indent=2)}")
@@ -1998,13 +2133,19 @@ def create(
     project = _friendly_or_id(project, project_id, "--project", "--project-id")
 
     with _workflow() as linear:
-        resolved_team = linear.get_team_by_key(team)
+        team_id, team_key = _resolve_team_by_key_or_name(linear, team)
+        resolved_team = linear.get_team(team_id)
         if resolved_team is None:
             _fail(f"no Linear team with key {team!r}")
+        assignee_display: str | None = None
+        project_display: str | None = None
+        state_display: str | None = state
         if assignee is not None:
             assignee_id = _resolve_user(linear, assignee, "--assignee")
+            assignee_display = assignee
         if project is not None:
             project_id = _resolve_project(linear, project, "--project")
+            project_display = project
         if state is not None:
             state_id = _resolve_workflow_state(
                 linear,
@@ -2047,8 +2188,22 @@ def create(
         }
         if label_names:
             target["labels"] = label_names
+        resolved_intent = format_resolved_intent(
+            [
+                f"Create {resolved_team.key} issue {title!r}",
+                f"state {state_display}" if state_display else "",
+                f"assignee {assignee_display}" if assignee_display else "",
+                f"project {project_display}" if project_display else "",
+            ],
+        )
         if not apply:
-            _render_preview("issue.create", target, payload, as_json=as_json)
+            _render_preview(
+                "issue.create",
+                target,
+                payload,
+                as_json=as_json,
+                resolved_intent=resolved_intent,
+            )
             return
         try:
             created = linear.create_issue(issue_input)
@@ -2176,6 +2331,12 @@ def _build_update(
         target["labels"] = label_names
     if removed_label_names:
         target["labelsToRemove"] = removed_label_names
+    if fields.assignee is not None:
+        target["assignee"] = fields.assignee
+    if fields.project is not None:
+        target["project"] = fields.project
+    if fields.state is not None:
+        target["state"] = fields.state
     return resolved, update_input, payload, target
 
 
@@ -2204,7 +2365,24 @@ def _update_item(
         label = resolved.identifier
         if not apply:
             summary = {k: _summarize_long_string(v) for k, v in payload.items()}
+            added_labels = target.get("labels") or []
+            removed_labels = target.get("labelsToRemove") or []
+            intent_parts = [f"Update {resolved.identifier}"]
+            if fields.state is not None:
+                intent_parts.append(f"state {fields.state}")
+            if fields.priority is not None:
+                intent_parts.append(f"priority {fields.priority}")
+            if fields.assignee is not None:
+                intent_parts.append(f"assignee {fields.assignee}")
+            if fields.project is not None:
+                intent_parts.append(f"project {fields.project}")
+            if added_labels:
+                intent_parts.append(f"+labels {', '.join(added_labels)}")
+            if removed_labels:
+                intent_parts.append(f"-labels {', '.join(removed_labels)}")
+            resolved_intent = format_resolved_intent(intent_parts)
             line = (
+                f"resolved: {resolved_intent}\n"
                 f"target: {json.dumps(target, indent=2)}\n"
                 f"payload: {json.dumps(summary, indent=2)}"
             )
@@ -2214,6 +2392,7 @@ def _update_item(
                     "operation": operation,
                     "target": target,
                     "payload": summary,
+                    "resolvedIntent": resolved_intent,
                 },
                 line,
             )
