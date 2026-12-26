@@ -902,6 +902,16 @@ class LinearWorkflow:
     def create_issue(self, input_: IssueCreateInput) -> IssueFields:
         return self._run(self.create_issue_async(input_))
 
+    async def batch_create_issues_async(
+        self,
+        issues: list[IssueCreateInput],
+    ) -> list[IssueFields]:
+        return await self._mutations.batch_create_issues(issues)
+
+    @_sync_doc(LinearMutations.batch_create_issues)
+    def batch_create_issues(self, issues: list[IssueCreateInput]) -> list[IssueFields]:
+        return self._run(self.batch_create_issues_async(issues))
+
     async def update_issue_async(
         self,
         issue_id: str,

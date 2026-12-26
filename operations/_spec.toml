@@ -20,7 +20,7 @@
 
 [fragments.UserFields]
 on = "User"
-fields = ["id", "name", "email", "active"]
+fields = ["id", "name", "email", "active", "isAssignable", "app"]
 
 [fragments.TeamFields]
 on = "Team"
@@ -181,7 +181,7 @@ fields = ["id", "name", "type"]
 
 [fragments.UserLookupFields]
 on = "User"
-fields = ["id", "name", "displayName", "email"]
+fields = ["id", "name", "displayName", "email", "isAssignable", "app"]
 
 [fragments.IssueLabelRefFields]
 on = "IssueLabel"
@@ -282,6 +282,13 @@ kind = "mutation"
 root = "issueCreate"
 fragment = "IssueFields"
 variables = { input = "IssueCreateInput!" }
+arguments = { input = "$input" }
+
+[operations.BatchCreateIssues]
+kind = "mutation"
+root = "issueBatchCreate"
+fragment = "IssueFields"
+variables = { input = "IssueBatchCreateInput!" }
 arguments = { input = "$input" }
 
 [operations.UpdateIssue]

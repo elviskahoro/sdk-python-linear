@@ -31,4 +31,6 @@ fragment UserLookupFields on User {
   name
   displayName
   email
+  isAssignable
+  app
 }"""

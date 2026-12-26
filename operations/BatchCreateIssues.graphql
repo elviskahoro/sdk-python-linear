@@ -1,0 +1,8 @@
+mutation BatchCreateIssues($input: IssueBatchCreateInput!) {
+  issueBatchCreate(input: $input) {
+    success
+    issues {
+      ...IssueFields
+    }
+  }
+}

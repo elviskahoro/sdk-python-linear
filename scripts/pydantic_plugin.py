@@ -141,6 +141,7 @@ class PydanticPlugin(PythonPlugin):
         "JSON": PythonType("Any", "typing"),
         "JSONObject": PythonType("dict[str, Any]", imports=[("typing", "Any")]),
         "TimelessDate": PythonType("date", "datetime"),
+        "UUID": PythonType("str"),
         "Duration": PythonType("float"),
         "DateTimeOrDuration": PythonType("Any", "typing"),
         "TimelessDateOrDuration": PythonType("Any", "typing"),

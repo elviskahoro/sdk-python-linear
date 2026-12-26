@@ -29,6 +29,10 @@ class UserFields(LinearModel):
     """The user's email address."""
     active: bool
     """Whether the user account is active or disabled (suspended)."""
+    is_assignable: bool
+    """Whether the user can be assigned to issues. Regular users are always assignable; app users are assignable only if they have the app:assignable scope. The Linear agent also requires coding sessions to be enabled."""
+    app: bool
+    """Whether the user is an app."""
 
 
 class IssueFieldsState(LinearModel):
@@ -188,6 +192,10 @@ class UserLookupFields(LinearModel):
     """The user's display (nick) name. Must be unique within the workspace."""
     email: str
     """The user's email address."""
+    is_assignable: bool
+    """Whether the user can be assigned to issues. Regular users are always assignable; app users are assignable only if they have the app:assignable scope. The Linear agent also requires coding sessions to be enabled."""
+    app: bool
+    """Whether the user is an app."""
 
 
 class AttachmentFields(LinearModel):

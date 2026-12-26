@@ -1043,6 +1043,8 @@ async def test_find_user_ors_name_display_name_and_email() -> None:
                                     "name": "Ann",
                                     "displayName": "ann",
                                     "email": "a@x.test",
+                                    "isAssignable": True,
+                                    "app": False,
                                 },
                             ],
                         },

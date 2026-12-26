@@ -29,6 +29,13 @@ from ._generated.ArchiveIssue import (
     ArchiveIssueResult,
     ArchiveIssueVariables,
 )
+from ._generated.BatchCreateIssues import (
+    DOCUMENT as BATCH_CREATE_ISSUES,
+    BatchCreateIssuesResult,
+    BatchCreateIssuesVariables,
+    IssueBatchCreateInput,
+    IssueCreateInput as BatchIssueCreateInput,
+)
 from ._generated.CliResolveLabel import (
     DOCUMENT as RESOLVE_LABEL,
     CliResolveLabelResult,
@@ -187,6 +194,31 @@ class LinearMutations:
             error_msg = "Failed to create issue: API did not return an issue object"
             raise ValueError(error_msg)
         return issue
+
+    async def batch_create_issues(
+        self,
+        issues: list[IssueCreateInput],
+    ) -> list[IssueFields]:
+        """Create up to 50 issues in one transaction."""
+        batch_issues = [
+            BatchIssueCreateInput.model_validate(
+                issue.model_dump(mode="json", by_alias=True, exclude_unset=True),
+            )
+            for issue in issues
+        ]
+        data = await self._client.execute_async(
+            BATCH_CREATE_ISSUES,
+            dump_variables(
+                BatchCreateIssuesVariables(
+                    input=IssueBatchCreateInput(issues=batch_issues),
+                ),
+            ),
+        )
+        payload = BatchCreateIssuesResult.model_validate(data).issue_batch_create
+        if not payload.success or not payload.issues:
+            error_msg = "Failed to batch-create issues: API did not return issues"
+            raise ValueError(error_msg)
+        return payload.issues
 
     async def update_issue(
         self,

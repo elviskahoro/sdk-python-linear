@@ -24,4 +24,6 @@ fragment UserFields on User {
   name
   email
   active
+  isAssignable
+  app
 }"""
