@@ -115,6 +115,18 @@ from ._generated.CliUpdateProject import (
 from ._generated.CreateIssue import IssueCreateInput
 from ._generated.ListIssues import PaginationOrderBy
 from ._generated.UpdateIssue import IssueUpdateInput
+from .agent_search import (
+    dedupe_issues_by_id,
+    expand_query_terms,
+    not_found_search_report,
+    partition_search_results_by_team,
+)
+from .entity_resolution import (
+    RankedCandidate,
+    format_resolved_intent,
+    normalize_near_miss,
+    pick_fuzzy_match,
+)
 from .exceptions import (
     LinearAPIError,
     LinearPaginationError,
@@ -123,18 +135,6 @@ from .exceptions import (
 from .models import dump_variables
 from .pagination import paginate
 from .settings import LinearSettings
-from .entity_resolution import (
-    RankedCandidate,
-    format_resolved_intent,
-    normalize_near_miss,
-    pick_fuzzy_match,
-)
-from .agent_search import (
-    dedupe_issues_by_id,
-    expand_query_terms,
-    not_found_search_report,
-    partition_search_results_by_team,
-)
 from .workflow import LinearWorkflow
 
 if TYPE_CHECKING:
@@ -453,6 +453,7 @@ def _issue_dict(
     # dict[str, str] | None``) does not collide with the declared return type
     # — dict is invariant in its value type, so the join is not assignable to
     # ``dict[str, object]`` on return.
+    issue_team: Any = getattr(issue, "team", None)
     full: dict[str, object] = {
         "identifier": issue.identifier,
         "title": issue.title,
@@ -471,8 +472,8 @@ def _issue_dict(
             else None
         ),
         "team": (
-            {"id": issue.team.id, "key": issue.team.key}
-            if getattr(issue, "team", None)
+            {"id": issue_team.id, "key": issue_team.key}
+            if issue_team is not None
             else None
         ),
     }
