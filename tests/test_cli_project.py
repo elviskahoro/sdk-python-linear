@@ -365,7 +365,14 @@ def test_project_unknown_name_is_a_usage_error() -> None:
         respx.post(API_URL).mock(
             return_value=httpx.Response(
                 200,
-                json={"data": {"projects": {"nodes": []}}},
+                json={
+                    "data": {
+                        "projects": {
+                            "nodes": [],
+                            "pageInfo": page_info_payload(),
+                        },
+                    },
+                },
             ),
         )
         result = runner.invoke(app, ["project", "Nope"], env=AUTH)
