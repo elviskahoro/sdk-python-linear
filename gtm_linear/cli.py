@@ -886,8 +886,7 @@ def _emit_search_not_found_context(
         typer.echo(f"team scope: {team_key} ({name}, {team_id})")
     if outcome.recent_open_identifiers:
         typer.echo(
-            "recent open on team: "
-            + ", ".join(outcome.recent_open_identifiers),
+            "recent open on team: " + ", ".join(outcome.recent_open_identifiers),
         )
     return False
 
@@ -1361,22 +1360,12 @@ def _fuzzy_candidate_labels(ranked: Sequence[RankedCandidate], limit: int = 5) -
 
 
 def _all_team_nodes(linear: LinearWorkflow) -> list[dict[str, Any]]:
-    """Load every team for fuzzy name/key resolution."""
-
-    async def fetch_page(cursor: str | None) -> _RawConnectionPage:
-        data = await linear.client.execute_async(
-            CLI_TEAMS,
-            dump_variables(CliTeamsVariables(first=MAX_PAGE_SIZE, after=cursor)),
-        )
-        return _raw_connection_page(data, CliTeamsResult, "teams")
-
-    nodes, complete, pagination_error = _collect_paginated_sync(
-        linear,
-        fetch_page,
+    """Load teams for fuzzy name/key resolution (same page cap as ``teams``)."""
+    data = linear.client.execute(
+        CLI_TEAMS,
+        dump_variables(CliTeamsVariables(first=MAX_PAGE_SIZE)),
     )
-    if pagination_error is not None or not complete:
-        _fail("could not load teams for fuzzy resolution")
-    return nodes
+    return _raw_connection_page(data, CliTeamsResult, "teams").nodes
 
 
 def _all_project_nodes(linear: LinearWorkflow) -> list[dict[str, Any]]:
@@ -1488,9 +1477,7 @@ def _resolve_user(linear: LinearWorkflow, value: str, option: str) -> str:
                     err=True,
                 )
                 return picked.entity_id
-            message = (
-                f"no user matching {value!r}; closest: {_fuzzy_candidate_labels(ranked)}"
-            )
+            message = f"no user matching {value!r}; closest: {_fuzzy_candidate_labels(ranked)}"
             raise typer.BadParameter(message, param_hint=option)
         message = f"no user matching {value!r}"
         raise typer.BadParameter(message, param_hint=option)
@@ -2045,6 +2032,95 @@ def states(
         typer.echo(f"{name}  {_cell(s.type):<10} (id: {_cell(s.id)})")
 
 
+@dataclass(frozen=True)
+class _IssueCreatePlan:
+    issue_input: IssueCreateInput
+    payload: dict[str, Any]
+    target: dict[str, Any]
+    resolved_intent: str
+
+
+def _prepare_issue_create(
+    linear: LinearWorkflow,
+    *,
+    team: str,
+    title: str,
+    description: str | None,
+    priority: int | None,
+    assignee_id: str | None,
+    project_id: str | None,
+    state_id: str | None,
+    assignee: str | None,
+    state: str | None,
+    project: str | None,
+    labels: list[str] | None,
+) -> _IssueCreatePlan:
+    team_id, _team_key = _resolve_team_by_key_or_name(linear, team)
+    resolved_team = linear.get_team(team_id)
+    if resolved_team is None:
+        _fail(f"no Linear team with key {team!r}")
+    assignee_display: str | None = None
+    project_display: str | None = None
+    state_display: str | None = state
+    if assignee is not None:
+        assignee_id = _resolve_user(linear, assignee, "--assignee")
+        assignee_display = assignee
+    if project is not None:
+        project_id = _resolve_project(linear, project, "--project")
+        project_display = project
+    if state is not None:
+        state_id = _resolve_workflow_state(
+            linear,
+            resolved_team.id,
+            resolved_team.key,
+            state,
+            "--state",
+        )
+    label_ids: list[str] = []
+    label_names: list[str] = []
+    if labels:
+        label_ids, label_names = _resolve_labels(
+            linear,
+            resolved_team.id,
+            resolved_team.key,
+            labels,
+            "--label",
+        )
+    input_values: dict[str, Any] = {"title": title}
+    for name, value in (
+        ("description", description),
+        ("priority", priority),
+        ("assignee_id", assignee_id),
+        ("project_id", project_id),
+        ("state_id", state_id),
+        ("label_ids", label_ids or None),
+    ):
+        if value is not None:
+            input_values[name] = value
+    issue_input = IssueCreateInput(team_id=resolved_team.id, **input_values)
+    payload = issue_input.model_dump(
+        mode="json",
+        by_alias=True,
+        exclude_unset=True,
+    )
+    target: dict[str, Any] = {
+        "teamKey": resolved_team.key,
+        "teamName": resolved_team.name,
+        "teamId": resolved_team.id,
+    }
+    if label_names:
+        target["labels"] = label_names
+    resolved_intent = format_resolved_intent(
+        [
+            f"Create {resolved_team.key} issue {title!r}",
+            f"state {state_display}" if state_display else "",
+            f"assignee {assignee_display}" if assignee_display else "",
+            f"project {project_display}" if project_display else "",
+        ],
+    )
+    return _IssueCreatePlan(issue_input, payload, target, resolved_intent)
+
+
 @issue_app.command()
 def create(
     *,
@@ -2133,91 +2209,42 @@ def create(
     project = _friendly_or_id(project, project_id, "--project", "--project-id")
 
     with _workflow() as linear:
-        team_id, team_key = _resolve_team_by_key_or_name(linear, team)
-        resolved_team = linear.get_team(team_id)
-        if resolved_team is None:
-            _fail(f"no Linear team with key {team!r}")
-        assignee_display: str | None = None
-        project_display: str | None = None
-        state_display: str | None = state
-        if assignee is not None:
-            assignee_id = _resolve_user(linear, assignee, "--assignee")
-            assignee_display = assignee
-        if project is not None:
-            project_id = _resolve_project(linear, project, "--project")
-            project_display = project
-        if state is not None:
-            state_id = _resolve_workflow_state(
-                linear,
-                resolved_team.id,
-                resolved_team.key,
-                state,
-                "--state",
-            )
-        label_ids: list[str] = []
-        label_names: list[str] = []
-        if labels:
-            label_ids, label_names = _resolve_labels(
-                linear,
-                resolved_team.id,
-                resolved_team.key,
-                labels,
-                "--label",
-            )
-        input_values: dict[str, Any] = {"title": title}
-        for name, value in (
-            ("description", description),
-            ("priority", priority),
-            ("assignee_id", assignee_id),
-            ("project_id", project_id),
-            ("state_id", state_id),
-            ("label_ids", label_ids or None),
-        ):
-            if value is not None:
-                input_values[name] = value
-        issue_input = IssueCreateInput(team_id=resolved_team.id, **input_values)
-        payload = issue_input.model_dump(
-            mode="json",
-            by_alias=True,
-            exclude_unset=True,
-        )
-        target: dict[str, Any] = {
-            "teamKey": resolved_team.key,
-            "teamName": resolved_team.name,
-            "teamId": resolved_team.id,
-        }
-        if label_names:
-            target["labels"] = label_names
-        resolved_intent = format_resolved_intent(
-            [
-                f"Create {resolved_team.key} issue {title!r}",
-                f"state {state_display}" if state_display else "",
-                f"assignee {assignee_display}" if assignee_display else "",
-                f"project {project_display}" if project_display else "",
-            ],
+        plan = _prepare_issue_create(
+            linear,
+            team=team,
+            title=title,
+            description=description,
+            priority=priority,
+            assignee_id=assignee_id,
+            project_id=project_id,
+            state_id=state_id,
+            assignee=assignee,
+            state=state,
+            project=project,
+            labels=labels,
         )
         if not apply:
             _render_preview(
                 "issue.create",
-                target,
-                payload,
+                plan.target,
+                plan.payload,
                 as_json=as_json,
-                resolved_intent=resolved_intent,
+                resolved_intent=plan.resolved_intent,
             )
             return
         try:
-            created = linear.create_issue(issue_input)
+            created = linear.create_issue(plan.issue_input)
         except (
             LinearAPIError,
             httpx.InvalidURL,
             httpx.HTTPError,
             ValidationError,
         ) as exc:
-            _render_write_failure("issue.create", target, exc, as_json=as_json)
+            _render_write_failure("issue.create", plan.target, exc, as_json=as_json)
         except ValueError as exc:
             _render_write_failure(
                 "issue.create",
-                target,
+                plan.target,
                 exc,
                 as_json=as_json,
                 error_prefix="Linear did not return the created issue",

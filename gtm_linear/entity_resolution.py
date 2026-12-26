@@ -28,7 +28,7 @@ def normalize_near_miss(value: str) -> str:
 
 
 def similarity(left: str, right: str) -> float:
-    """Return a 0–1 similarity ratio between two user-facing strings."""
+    """Return a 0-1 similarity ratio between two user-facing strings."""
     a = normalize_near_miss(left)
     b = normalize_near_miss(right)
     if not a or not b:
