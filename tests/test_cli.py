@@ -89,6 +89,21 @@ AUTH = {"LINEAR_API_KEY": "lin_api_test"}
 TEAM_PAYLOAD: dict[str, Any] = {"id": "team-1", "key": "ENG", "name": "Engineering"}
 
 
+def search_result_payload(
+    issue_id: str = "iss-1",
+    *,
+    team: dict[str, Any] | None = None,
+    project: bool = True,
+) -> dict[str, Any]:
+    """A Linear search hit including the team projection the CLI now selects."""
+    payload = issue_payload(issue_id, project=project)
+    payload["team"] = team if team is not None else {
+        "id": TEAM_PAYLOAD["id"],
+        "key": TEAM_PAYLOAD["key"],
+    }
+    return payload
+
+
 def _named(query: str, operation: str) -> bool:
     """Exact operation-name match, including mutations."""
     return re.search(rf"(?:query|mutation)\s+{operation}\b", query) is not None
@@ -99,6 +114,7 @@ def _graphql_router(
     team: dict[str, Any] | None = TEAM_PAYLOAD,
     issue_exists: bool = True,
     issues: list[dict[str, Any]] | None = None,
+    search_issues: list[dict[str, Any]] | None = None,
     workflow_states: list[dict[str, Any]] | None = None,
     more: bool = False,
     users: list[dict[str, Any]] | None = None,
@@ -112,6 +128,11 @@ def _graphql_router(
     issue/search pages claim a next page, for truncation-note tests.
     """
     resolved_issues = [issue_payload("iss-1")] if issues is None else issues
+    resolved_search = (
+        [search_result_payload("iss-1")]
+        if search_issues is None
+        else search_issues
+    )
     resolved_states = [] if workflow_states is None else workflow_states
 
     def respond(request: httpx.Request) -> httpx.Response:  # noqa: PLR0912
@@ -142,6 +163,8 @@ def _graphql_router(
             }
         elif _named(query, "CliIssueTeam"):
             data = {"issue": {"id": "iss-1", "team": {"id": "team-1", "key": "ENG"}}}
+        elif _named(query, "GetTeam"):
+            data = {"team": team}
         elif _named(query, "GetTeamByKey") or _named(query, "CliResolveTeamName"):
             data = {"teams": {"nodes": [team] if team else []}}
         elif _named(query, "GetIssueStateLabels"):
@@ -200,7 +223,7 @@ def _graphql_router(
         elif _named(query, "SearchIssues"):
             data = {
                 "searchIssues": {
-                    "nodes": [issue_payload("iss-1")],
+                    "nodes": resolved_search,
                     "pageInfo": page_info_payload(has_next=more),
                 },
             }
@@ -570,7 +593,9 @@ def test_search_all_fetches_pages_and_emits_completion_metadata() -> None:
             variables = body["variables"]
             calls.append(variables)
             second_page = variables["after"] is not None
-            issue = issue_payload("search-2" if second_page else "search-1")
+            issue = search_result_payload(
+                "search-2" if second_page else "search-1",
+            )
             issue["identifier"] = "ENG-2" if second_page else "ENG-1"
             return httpx.Response(
                 200,
@@ -639,7 +664,9 @@ def test_all_marks_cursor_guard_stops_as_truncated(
                 json={
                     "data": {
                         "searchIssues": {
-                            "nodes": [issue_payload(f"search-{len(calls)}")],
+                            "nodes": [
+                                search_result_payload(f"search-{len(calls)}"),
+                            ],
                             "pageInfo": page_info_payload(
                                 has_next=has_next,
                                 end=end_cursor,
@@ -722,8 +749,11 @@ def test_all_json_stall_emits_partial_results_and_error(
         if not _named(query, operation):
             return base(request)
         calls += 1
-        nodes = [issue_payload("iss-1")] if calls == 1 else []
-        if nodes:
+        nodes = [search_result_payload("iss-1")] if calls == 1 else []
+        if nodes and operation == "SearchIssues":
+            nodes[0]["identifier"] = "ENG-1"
+        elif nodes:
+            nodes = [issue_payload("iss-1")]
             nodes[0]["identifier"] = "ENG-1"
         return httpx.Response(
             200,
@@ -2154,7 +2184,7 @@ def test_search_team_filters_by_key_and_joins_multiword_terms() -> None:
     assert result.exit_code == 0  # noqa: S101
     variables = _sent_variables(route, "SearchIssues")
     assert variables["term"] == "Evaluate tool"  # noqa: S101
-    assert variables["filter"] == {"team": {"key": {"eq": "ENG"}}}  # noqa: S101
+    assert variables["filter"] == {"team": {"id": {"eq": "team-1"}}}  # noqa: S101
 
 
 def test_search_team_and_state_filter_on_different_fields() -> None:
@@ -2169,7 +2199,7 @@ def test_search_team_and_state_filter_on_different_fields() -> None:
         )
     assert result.exit_code == 0  # noqa: S101
     assert _sent_variables(route, "SearchIssues")["filter"] == {  # noqa: S101
-        "team": {"key": {"eq": "ENG"}},
+        "team": {"id": {"eq": "team-1"}},
         "state": {"name": {"eq": "In Progress"}},
     }
 
@@ -2186,7 +2216,7 @@ def test_search_all_with_team_keeps_every_page_filtered_and_json_shape() -> None
     payload = json.loads(result.stdout)
     assert set(payload) == {"results", "complete", "truncated"}  # noqa: S101
     assert _sent_variables(route, "SearchIssues")["filter"] == {  # noqa: S101
-        "team": {"key": {"eq": "ENG"}},
+        "team": {"id": {"eq": "team-1"}},
     }
 
 
@@ -2222,8 +2252,68 @@ def test_search_team_resolves_by_name_when_key_misses() -> None:
         "filter": {"name": {"eqIgnoreCase": "engineering"}},
     }
     assert _sent_variables(route, "SearchIssues")["filter"] == {  # noqa: S101
-        "team": {"key": {"eq": "ENG"}},
+        "team": {"id": {"eq": "team-1"}},
     }
+
+
+def test_search_drops_other_teams_and_warns() -> None:
+    other_team = {"id": "team-2", "key": "AI"}
+    with respx.mock:
+        respx.post(API_URL).mock(
+            side_effect=_graphql_router(
+                search_issues=[
+                    search_result_payload("iss-1"),
+                    search_result_payload("iss-2", team=other_team),
+                ],
+            ),
+        )
+        result = runner.invoke(
+            app,
+            ["search", "hookdeck", "--team", "ENG"],
+            env=AUTH,
+        )
+    assert result.exit_code == 0  # noqa: S101
+    assert "ENG-1" in result.output  # noqa: S101
+    assert "warning: team filter" in result.stderr  # noqa: S101
+    assert "AI" in result.stderr  # noqa: S101
+
+
+def test_search_also_runs_extra_terms() -> None:
+    with respx.mock:
+        route = respx.post(API_URL).mock(side_effect=_graphql_router())
+        result = runner.invoke(
+            app,
+            ["search", "hookdeck", "--also", "invoice", "--team", "ENG"],
+            env=AUTH,
+        )
+    assert result.exit_code == 0  # noqa: S101
+    search_terms = [
+        json.loads(call.request.content)["variables"]["term"]
+        for call in route.calls
+        if "searchIssues" in json.loads(call.request.content)["query"]
+    ]
+    assert search_terms == ["hookdeck", "invoice"]  # noqa: S101
+
+
+def test_search_empty_team_scope_reports_context() -> None:
+    with respx.mock:
+        respx.post(API_URL).mock(
+            side_effect=_graphql_router(
+                search_issues=[],
+                issues=[issue_payload("open-1")],
+            ),
+        )
+        result = runner.invoke(
+            app,
+            ["search", "missing", "--team", "ENG", "--json"],
+            env=AUTH,
+        )
+    assert result.exit_code == 0  # noqa: S101
+    payload = json.loads(result.stdout)
+    assert payload["results"] == []  # noqa: S101
+    assert payload["searchReport"]["queriesTried"] == ["missing"]  # noqa: S101
+    assert payload["searchReport"]["teamsSearched"][0]["key"] == "ENG"  # noqa: S101
+    assert "ENG-1" in payload["searchReport"]["recentOpen"]  # noqa: S101
 
 
 def test_search_ambiguous_team_name_fails_before_searching() -> None:
@@ -2415,7 +2505,7 @@ def test_fields_applies_to_all_envelope() -> None:
 
 
 def test_project_is_null_outside_a_project() -> None:
-    nodes = [issue_payload(project=False)]
+    nodes = [search_result_payload(project=False)]
     with respx.mock:
         respx.post(API_URL).mock(
             return_value=httpx.Response(

@@ -5,6 +5,7 @@ from .fragments import (
     IssueSearchResultFields,
     IssueSearchResultFieldsProject,
     IssueSearchResultFieldsState,
+    IssueSearchResultFieldsTeam,
     PageInfoFields,
     UserFields,
 )
@@ -57,6 +58,10 @@ fragment IssueSearchResultFields on IssueSearchResult {
   project {
     id
     name
+  }
+  team {
+    id
+    key
   }
 }
 

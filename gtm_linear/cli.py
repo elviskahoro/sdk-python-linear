@@ -123,6 +123,12 @@ from .exceptions import (
 from .models import dump_variables
 from .pagination import paginate
 from .settings import LinearSettings
+from .agent_search import (
+    dedupe_issues_by_id,
+    expand_query_terms,
+    not_found_search_report,
+    partition_search_results_by_team,
+)
 from .workflow import LinearWorkflow
 
 if TYPE_CHECKING:
@@ -458,6 +464,11 @@ def _issue_dict(
             if issue.project
             else None
         ),
+        "team": (
+            {"id": issue.team.id, "key": issue.team.key}
+            if getattr(issue, "team", None)
+            else None
+        ),
     }
     if fields is None:
         return full
@@ -735,6 +746,120 @@ def _read_search_results(
         fetch_page,
         limit=None if fetch_all else page_size,
     )
+
+
+@dataclass(frozen=True)
+class _ThoroughSearchOutcome:
+    issues: Sequence[IssueLike]
+    complete: bool
+    pagination_error: LinearPaginationError | None
+    queries_tried: tuple[str, ...]
+    teams_searched: tuple[tuple[str, str, str], ...]
+    team_filter_warning: str | None
+    recent_open_identifiers: tuple[str, ...]
+
+
+def _collect_thorough_search(
+    linear: LinearWorkflow,
+    queries: Sequence[str],
+    *,
+    issue_filter: dict[str, Any] | None,
+    fetch_all: bool,
+    limit: int | None,
+    team_scope: tuple[str, str, str] | None,
+) -> _ThoroughSearchOutcome:
+    """Run each query term, enforce an optional team filter, and gather context."""
+    merged: list[IssueLike] = []
+    complete = True
+    pagination_error: LinearPaginationError | None = None
+    team_filter_warning: str | None = None
+    for query in queries:
+        batch, batch_complete, batch_error = _read_search_results(
+            linear,
+            query,
+            issue_filter=issue_filter,
+            fetch_all=fetch_all,
+            limit=limit,
+        )
+        if team_scope is not None:
+            team_id, team_key, _team_name = team_scope
+            matching, _excluded, warning = partition_search_results_by_team(
+                batch,
+                team_id=team_id,
+                team_key=team_key,
+            )
+            if warning is not None and team_filter_warning is None:
+                team_filter_warning = warning
+                typer.secho(f"warning: {warning}", fg=typer.colors.YELLOW, err=True)
+            batch = matching
+        merged.extend(batch)
+        complete = complete and batch_complete
+        if batch_error is not None:
+            pagination_error = batch_error
+            break
+    issues = dedupe_issues_by_id(merged)
+    recent_open: tuple[str, ...] = ()
+    if not issues and team_scope is not None:
+        team_id, _team_key, _team_name = team_scope
+        open_issues = linear.list_open_team_issues(team_id, first=10)
+        recent_open = tuple(issue.identifier for issue in open_issues)
+    teams_searched = (team_scope,) if team_scope is not None else ()
+    return _ThoroughSearchOutcome(
+        issues=issues,
+        complete=complete,
+        pagination_error=pagination_error,
+        queries_tried=tuple(queries),
+        teams_searched=teams_searched,
+        team_filter_warning=team_filter_warning,
+        recent_open_identifiers=recent_open,
+    )
+
+
+def _emit_search_not_found_context(
+    outcome: _ThoroughSearchOutcome,
+    *,
+    as_json: bool,
+    complete: bool,
+) -> bool:
+    """After an empty thorough search, list queries tried and recent open issues.
+
+    Returns ``True`` when JSON output was fully handled here and the caller
+    should skip the default empty render.
+    """
+    if outcome.issues:
+        return False
+    report = not_found_search_report(
+        queries_tried=outcome.queries_tried,
+        teams=[
+            (team_key, team_id, name)
+            for team_id, team_key, name in outcome.teams_searched
+        ],
+        recent_open_identifiers=outcome.recent_open_identifiers,
+    )
+    if as_json:
+        if outcome.teams_searched or len(outcome.queries_tried) > 1:
+            envelope: dict[str, object] = {
+                "results": [],
+                "complete": complete,
+                "truncated": not complete,
+                "searchReport": report,
+            }
+            if outcome.team_filter_warning is not None:
+                envelope["teamFilterWarning"] = outcome.team_filter_warning
+            typer.echo(json.dumps(envelope, indent=2))
+            return True
+        return False
+
+    typer.echo("searches tried: " + ", ".join(outcome.queries_tried))
+    if outcome.teams_searched:
+        team_id, team_key, name = outcome.teams_searched[0]
+        typer.echo(f"team scope: {team_key} ({name}, {team_id})")
+    if outcome.recent_open_identifiers:
+        typer.echo(
+            "recent open on team: "
+            + ", ".join(outcome.recent_open_identifiers),
+        )
+    return False
 
 
 # Terminal escape sequences and C0/C1 control characters (except tab and
@@ -2753,6 +2878,13 @@ def search(
         ),
     ] = None,
     fetch_all: AllOpt = False,
+    also: Annotated[
+        list[str] | None,
+        typer.Option(
+            help="Additional search terms from surrounding context (repeatable); "
+            "each is tried before concluding nothing matched.",
+        ),
+    ] = None,
     verbose: VerboseOpt = False,
     as_json: JsonOpt = False,
     fields: FieldsOpt = None,
@@ -2774,16 +2906,21 @@ def search(
     if state_value is not None and team is None:
         error_msg = "--state requires --team"
         raise typer.BadParameter(error_msg, param_hint="--state")
+    queries = expand_query_terms(term, also)
     with _workflow() as linear:
         issue_filter: dict[str, Any] | None = None
+        team_scope: tuple[str, str, str] | None = None
         if project_value is not None:
             project_id = _lookup_project(linear, project_value, "--project")["id"]
             issue_filter = {"project": {"id": {"eq": project_id}}}
         if team is not None:
             team_id, team_key = _resolve_team_by_key_or_name(linear, team)
+            team_record = linear.get_team(team_id)
+            team_name = team_record.name if team_record is not None else team
+            team_scope = (team_id, team_key, team_name)
             issue_filter = {
                 **(issue_filter or {}),
-                "team": {"key": {"eq": team_key}},
+                "team": {"id": {"eq": team_id}},
             }
             if state_value is not None:
                 issue_filter["state"] = _search_state_filter(
@@ -2792,13 +2929,17 @@ def search(
                     team_key,
                     state_value,
                 )
-        results_found, complete, pagination_error = _read_search_results(
+        outcome = _collect_thorough_search(
             linear,
-            term,
+            queries,
             issue_filter=issue_filter,
             fetch_all=fetch_all,
             limit=limit,
+            team_scope=team_scope,
         )
+    results_found = outcome.issues
+    complete = outcome.complete
+    pagination_error = outcome.pagination_error
     if pagination_error is not None:
         _render_pagination_failure(
             results_found,
@@ -2808,6 +2949,12 @@ def search(
         )
     if not complete:
         _note_more_results("results", len(results_found))
+    if not results_found and _emit_search_not_found_context(
+        outcome,
+        as_json=as_json,
+        complete=complete,
+    ):
+        return
     _print_issues(
         results_found,
         fields=fields_value,

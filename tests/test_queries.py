@@ -859,7 +859,15 @@ async def test_search_issues() -> None:
                 json={
                     "data": {
                         "searchIssues": {
-                            "nodes": [issue_payload()],
+                            "nodes": [
+                                {
+                                    **issue_payload(),
+                                    "team": {
+                                        "id": "team-1",
+                                        "key": "ENG",
+                                    },
+                                },
+                            ],
                             "pageInfo": page_info_payload(),
                         },
                     },
