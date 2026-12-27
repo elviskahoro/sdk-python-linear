@@ -37,7 +37,7 @@ Related: #146 (replace this pipeline with Ariadne Codegen once it supports graph
 | U5 | Nullable input fields become `Optional[Optional[X]]` | schema-codegen → codegen | yes / yes | every nullable input field | strawberry-graphql/strawberry#4737 (closed; fixed in 0.340.1; workaround dropped in #220) |
 | U6 | Invalid operations fail with a bare `AssertionError` | codegen | yes / **fixed** | n/a (any typo) | strawberry-graphql/strawberry#4740 (closed; fixed in 0.349.0; workaround dropped in #369) |
 | U7 | `--app-dir` accepts only one directory | codegen CLI | yes / yes | n/a | not filed (minor) |
-| U8 | Large self-referential inputs overflow the recursion limit | codegen | yes / yes | `IssueFilter`, `TeamFilter`, `WorkflowStateFilter` | strawberry-graphql/strawberry#4736 |
+| U8 | Large self-referential inputs overflow the recursion limit | codegen | yes / yes | `IssueFilter`, `TeamFilter`, `WorkflowStateFilter` (+ five more in `OPAQUE_INPUTS`) | strawberry-graphql/strawberry#4736; spike vs #4758: [200-strawberry-4758-filter-spike.md](./200-strawberry-4758-filter-spike.md) |
 | U9 | Enum placement in output depends on the Python version | codegen | yes / yes | every module with an enum | strawberry-graphql/strawberry#4739 |
 
 ## `strawberry schema-codegen` (SDL → Strawberry types)
