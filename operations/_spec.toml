@@ -194,7 +194,15 @@ fields = [
 
 [fragments.ReviewFields]
 on = "Diff"
-fields = ["id", "slugId", "createdAt", "updatedAt", "fileCount", "additions", "deletions"]
+fields = [
+  "id",
+  "slugId",
+  "createdAt",
+  "updatedAt",
+  "fileCount",
+  "additions",
+  "deletions",
+]
 [fragments.ReviewFields.expand]
 pullRequest = "PullRequestReviewFields"
 
