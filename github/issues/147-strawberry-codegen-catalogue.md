@@ -39,7 +39,7 @@ Related: #146 (replace this pipeline with Ariadne Codegen once it supports graph
 | U5 | Nullable input fields become `Optional[Optional[X]]` | schema-codegen → codegen | yes / yes | every nullable input field | strawberry-graphql/strawberry#4737 (closed; fixed in 0.340.1; workaround dropped in #220) |
 | U6 | Invalid operations fail with a bare `AssertionError` | codegen | yes / **fixed** | n/a (any typo) | strawberry-graphql/strawberry#4740 (closed; fixed in 0.349.0; workaround dropped in #369) |
 | U7 | `--app-dir` accepts only one directory | codegen CLI | yes / yes | n/a | not filed (minor) |
-| U8 | Large self-referential inputs overflow the recursion limit | codegen | yes / yes | `IssueFilter`, `TeamFilter`, `WorkflowStateFilter` (+ five more in `OPAQUE_INPUTS`) | strawberry-graphql/strawberry#4736; spike vs #4758: [200-strawberry-4758-filter-spike.md](./200-strawberry-4758-filter-spike.md) |
+| U8 | Large self-referential inputs overflow the recursion limit | codegen | yes / yes | `IssueFilter`, `TeamFilter`, `WorkflowStateFilter` (+ five more in `OPAQUE_INPUTS`) | strawberry-graphql/strawberry#4736; spike vs #4758: [200-strawberry-4758-filter-spike.md](https://github.com/elviskahoro/sdk-python-linear/blob/main/github/issues/200-strawberry-4758-filter-spike.md) |
 | U9 | Enum placement in output depends on the Python version | codegen | yes / yes | every module with an enum | strawberry-graphql/strawberry#4739 |
 
 ## `strawberry schema-codegen` (SDL → Strawberry types)
@@ -154,7 +154,7 @@ Same schema, operation and strawberry version: on 3.11 and 3.12 the enum class c
 ## What this costs us
 
 **SDK users:**
-- No field docs on hover (BUG-2 workaround).
+- No field docs on generated operation models (`strawberry codegen` ignores descriptions; #150).
 - Untyped filter dicts (U8 workaround).
 - Generated-code bugs that come from the workaround layer itself (#132).
 
@@ -173,8 +173,8 @@ An alert means the item closed, not that a release shipped it. Check the release
 
 ## Next steps
 
-Tracked in #155 (getting Ariadne's DX wins in this pipeline): typed variables #151, docstrings #150, shared nested fragments #149, enum/assignment behaviour #152, deprecation warnings #153, typed filters #154, plus the Strawberry bump, retiring the `[strawberry]` extra, and linking each workaround to its upstream report.
-Long term: #146.
+Per-workaround follow-ups: docstrings #150, shared nested fragments #149, enum/assignment behaviour #152, typed filters #154 / #200, drop U9 when strawberry#4739 ships (#386). The #155 umbrella is closed; remaining catalogue work is upstream-driven (this issue) or filed separately.
+Long term: #146 (replace the pipeline once Ariadne supports graphql-core 3.3).
 
 
 
