@@ -21,7 +21,7 @@ Related: #146 (replace this pipeline with Ariadne Codegen once it supports graph
 ## At a glance
 
 | ID | Defect | Stage | Reproduces (0.328.2 / 0.336.2) | Hits Linear's schema | Upstream |
-|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- |
 | BUG-1 | `directive` definitions crash the generator | schema-codegen | yes / yes | yes, `directive @oneOf on INPUT_OBJECT` | strawberry-graphql/strawberry#4090, strawberry-graphql/strawberry#4093 (PRs) |
 | BUG-2 | Description quoting can emit invalid Python | schema-codegen | yes / **fixed** | 6 of 11,367 descriptions | strawberry-graphql/strawberry#4725 (merged) |
 | BUG-3 | Keyword enum values emit invalid Python | schema-codegen | yes / yes | `continue` | strawberry-graphql/strawberry#4543 (PR) |
@@ -54,7 +54,7 @@ type Query { a: String }
 Our comment says "an apostrophe emits invalid Python". On 0.328.2 that is no longer accurate:
 
 | Description content | Result |
-|---|---|
+| --- | --- |
 | `Linear's issue` (apostrophe only) | parses and imports |
 | `Say "hi"` (double quotes only) | parses and imports |
 | backslash, multi-line, embedded `"""` | parses and imports |
