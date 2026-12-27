@@ -101,12 +101,26 @@ visibility = []
 depends_on = [
   "gtm_linear",
   "gtm_linear._generated",
+  "gtm_linear.agent_search",
+  "gtm_linear.entity_resolution",
   "gtm_linear.exceptions",
   "gtm_linear.models",
   "gtm_linear.pagination",
   "gtm_linear.settings",
   "gtm_linear.workflow",
 ]
+
+[[modules]]
+path = "gtm_linear.agent_search"
+layer = "api"
+visibility = ["gtm_linear.cli"]
+depends_on = []
+
+[[modules]]
+path = "gtm_linear.entity_resolution"
+layer = "api"
+visibility = ["gtm_linear.cli"]
+depends_on = []
 
 [[modules]]
 path = "gtm_linear.client"
@@ -493,3 +507,21 @@ expose = ["LinearSettings"]
 [[interfaces]]
 from = ['^gtm_linear[.]workflow$']
 expose = ["LinearWorkflow"]
+
+[[interfaces]]
+from = ['^gtm_linear[.]agent_search$']
+expose = [
+  "dedupe_issues_by_id",
+  "expand_query_terms",
+  "not_found_search_report",
+  "partition_search_results_by_team",
+]
+
+[[interfaces]]
+from = ['^gtm_linear[.]entity_resolution$']
+expose = [
+  "RankedCandidate",
+  "format_resolved_intent",
+  "normalize_near_miss",
+  "pick_fuzzy_match",
+]

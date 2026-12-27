@@ -2,21 +2,16 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
-from typing import Protocol
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
 
 
-class _TeamRef(Protocol):
-    id: str
-    key: str
-
-
-class _TeamKeyedIssue(Protocol):
-    id: str
-    team: _TeamRef | None
-
-
-def expand_query_terms(primary: str, extra: Sequence[str] | None = None) -> list[str]:
+def expand_query_terms(
+    primary: str,
+    extra: Sequence[str] | None = None,
+) -> list[str]:
     """Return unique non-empty search terms with the primary query first."""
     terms = [primary.strip()]
     for value in extra or ():
@@ -27,19 +22,19 @@ def expand_query_terms(primary: str, extra: Sequence[str] | None = None) -> list
 
 
 def partition_search_results_by_team(
-    issues: Sequence[_TeamKeyedIssue],
+    issues: Sequence[Any],
     *,
     team_id: str,
     team_key: str,
-) -> tuple[list[_TeamKeyedIssue], list[_TeamKeyedIssue], str | None]:
+) -> tuple[list[Any], list[Any], str | None]:
     """Split search hits into on-team vs off-team rows.
 
     Returns ``(matching, excluded, warning)``. When any hit belongs to another
-  team, ``warning`` describes the mismatch so callers never treat mixed teams as
-    a clean team-filtered result.
+    team, ``warning`` describes the mismatch so callers never treat mixed teams
+    as a clean team-filtered result.
     """
-    matching: list[_TeamKeyedIssue] = []
-    excluded: list[_TeamKeyedIssue] = []
+    matching: list[Any] = []
+    excluded: list[Any] = []
     for issue in issues:
         team = issue.team
         if team is None:
@@ -60,10 +55,10 @@ def partition_search_results_by_team(
     return matching, excluded, warning
 
 
-def dedupe_issues_by_id(issues: Sequence[_TeamKeyedIssue]) -> list[_TeamKeyedIssue]:
+def dedupe_issues_by_id(issues: Sequence[Any]) -> list[Any]:
     """Preserve order while removing duplicate issue ids."""
     seen: set[str] = set()
-    unique: list[_TeamKeyedIssue] = []
+    unique: list[Any] = []
     for issue in issues:
         if issue.id in seen:
             continue
@@ -82,8 +77,7 @@ def not_found_search_report(
     return {
         "queriesTried": list(queries_tried),
         "teamsSearched": [
-            {"key": key, "id": team_id, "name": name}
-            for key, team_id, name in teams
+            {"key": key, "id": team_id, "name": name} for key, team_id, name in teams
         ],
         "recentOpen": list(recent_open_identifiers),
     }

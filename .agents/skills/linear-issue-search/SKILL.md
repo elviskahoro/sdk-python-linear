@@ -21,3 +21,7 @@ Agents often miss issues because a team filter silently returned other teams' ro
 2. Expand the query from conversation context (vendor name, product, error strings) and run multiple searches before giving up.
 3. If still empty, **list the team's recent open issues** (`ListIssues` with team filter and open state) and mention identifiers tried.
 4. Any not-found answer must list **queries tried** and **teams searched**.
+
+## Fuzzy team / project / user names
+
+The CLI ranks near-miss references and either resolves the best match (stderr `note: resolved …`) or returns **closest** candidates instead of guessing. Mutation previews include a one-line `resolvedIntent` / `resolved:` summary before `--apply`.
