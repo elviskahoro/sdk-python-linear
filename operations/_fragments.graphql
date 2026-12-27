@@ -267,6 +267,28 @@ fragment ProjectStatusFields on ProjectStatus {
   type
 }
 
+fragment PullRequestReviewFields on PullRequest {
+  id
+  title
+  url
+  status
+  sourceBranch
+  targetBranch
+  number
+  slugId
+}
+
+fragment ReviewFields on Diff {
+  id
+  slugId
+  createdAt
+  updatedAt
+  fileCount
+  additions
+  deletions
+  pullRequest { ...PullRequestReviewFields }
+}
+
 fragment UserLookupFields on User {
   id
   name
