@@ -18,6 +18,17 @@ class ProjectStatusType(str, Enum):
     started = "started"
 
 
+class PullRequestStatus(str, Enum):
+    """The status of a pull request."""
+
+    approved = "approved"
+    closed = "closed"
+    draft = "draft"
+    inReview = "inReview"
+    merged = "merged"
+    open = "open"
+
+
 class UserFields(LinearModel):
     """GraphQL type: User."""
 
@@ -108,6 +119,48 @@ class ProjectFields(LinearModel):
     """The estimated completion date of the project. Null if no target date is set."""
     status: ProjectFieldsStatus
     """The current project status. Defines the project's position in its lifecycle (e.g., backlog, planned, started, paused, completed, canceled)."""
+
+
+class PullRequestReviewFields(LinearModel):
+    """GraphQL type: PullRequest."""
+
+    id: str
+    """The unique identifier of the entity."""
+    title: str
+    """The title of the pull request."""
+    url: str
+    """The URL of the pull request on the hosting provider (e.g., a GitHub or GitLab URL)."""
+    status: PullRequestStatus
+    """The current status of the pull request (open, closed, merged, or draft). Synced from the hosting provider."""
+    source_branch: str
+    """The source (head) branch of the pull request that contains the proposed changes."""
+    target_branch: str
+    """The target (base) branch that the pull request will be merged into."""
+    number: float
+    """The pull request number as assigned by the hosting provider (e.g., #123 on GitHub). Unique within a repository."""
+    slug_id: str
+    """The pull request's unique URL slug, used to construct human-readable URLs within the Linear app."""
+
+
+class ReviewFields(LinearModel):
+    """GraphQL type: Diff."""
+
+    id: str
+    """The unique identifier of the entity."""
+    slug_id: str
+    """[Internal] The diff's unique URL slug."""
+    created_at: datetime
+    """The time at which the entity was created."""
+    updated_at: datetime
+    """The last time at which the entity was meaningfully updated. This is the same as the creation time if the entity hasn't been updated after creation."""
+    file_count: float
+    """[Internal] The number of changed files in the diff."""
+    additions: float
+    """[Internal] The total number of added lines across the diff."""
+    deletions: float
+    """[Internal] The total number of deleted lines across the diff."""
+    pull_request: Optional[PullRequestReviewFields]
+    """The pull request the diff was promoted to when opened for review."""
 
 
 class IssueTeamFieldsTeam(LinearModel):

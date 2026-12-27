@@ -32,6 +32,7 @@ Usage:
     gtm-linear search "onboarding" [--limit 10]
     gtm-linear search onboarding --all
     gtm-linear search "Evaluate" --team AI [--state "In Progress"]
+    gtm-linear review https://linear.app/acme/review/my-change-deadbeefcafe
 
 Append ``--json`` to any command for machine-readable output. Write commands
 show a preview and send no mutation unless ``--apply`` is supplied. Options are
@@ -152,6 +153,7 @@ if TYPE_CHECKING:
         IssueContextCommentFields,
         IssueFields,
         PageInfoFields,
+        ReviewFields,
     )
 
     # The list and search read paths return different generated projections,
@@ -3721,6 +3723,69 @@ def _print_project(project: dict[str, Any]) -> None:
         typer.echo(" description:")
         for line in _clean(str(info["description"])).splitlines():
             typer.echo(f"   {line}")
+
+
+def _resolve_review_ref(ref: str) -> str:
+    """Normalize review lookup input for Linear's ``diff`` query."""
+    ref = ref.strip()
+    if ref.startswith(("http://", "https://")):
+        return ref
+    path = ref.split("?", 1)[0].split("#", 1)[0].rstrip("/")
+    if "/review/" in path:
+        path = path.split("/review/", 1)[1]
+    tail = path.split("/", 1)[0] if "/" in path else path
+    if _UUID_RE.fullmatch(tail):
+        return tail
+    if slug := _SLUG_RE.search(tail):
+        return slug.group(1)
+    return ref
+
+
+def _lookup_review(linear: LinearWorkflow, ref: str) -> ReviewFields:
+    review = linear.get_review(_resolve_review_ref(ref))
+    if review is None:
+        _fail(f"no review found matching {ref!r}")
+    return review
+
+
+def _print_review(review: ReviewFields) -> None:
+    pr = review.pull_request
+    if pr is not None:
+        typer.echo(_cell(pr.title))
+        typer.echo(f" status: {_cell(str(pr.status))}")
+        typer.echo(
+            f" branches: {_cell(pr.source_branch)} → {_cell(pr.target_branch)}",
+        )
+        typer.echo(f" url: {_cell(pr.url)}")
+        typer.echo(f" pull request id: {_cell(pr.id)}")
+    else:
+        typer.echo(_cell(review.slug_id))
+        typer.echo(f" review id: {_cell(review.id)}")
+    typer.echo(
+        " diff: "
+        f"{_cell(str(int(review.file_count)))} files, "
+        f"+{_cell(str(int(review.additions)))}/-{_cell(str(int(review.deletions)))}",
+    )
+
+
+@app.command()
+def review(
+    ref: Annotated[
+        str,
+        typer.Argument(
+            help="Review UUID, slug, linear.app review URL, or GitHub PR URL.",
+        ),
+    ],
+    *,
+    as_json: JsonOpt = False,
+) -> None:
+    """Fetch a Linear review and its linked pull request."""
+    with _workflow() as linear:
+        found = _lookup_review(linear, ref)
+    if as_json:
+        typer.echo(json.dumps(found.model_dump(mode="json", by_alias=True), indent=2))
+        return
+    _print_review(found)
 
 
 @app.command()

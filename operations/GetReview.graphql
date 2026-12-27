@@ -1,0 +1,5 @@
+query GetReview($id: String!) {
+  diff(id: $id) {
+    ...ReviewFields
+  }
+}

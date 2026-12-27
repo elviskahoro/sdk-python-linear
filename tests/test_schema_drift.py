@@ -29,6 +29,11 @@ from scripts import codegen  # noqa: E402
 OPERATIONS = codegen._operation_paths()
 SCHEMA_URL = "https://raw.githubusercontent.com/linear/linear/master/packages/sdk/src/schema.graphql"
 
+# Review reads use the internal ``diff`` query and ``PullRequest`` types that
+# our pinned SDL includes (via workspace introspection) but Linear has not yet
+# published in the public SDK schema on GitHub. Drop each stem when upstream ships it.
+_UPSTREAM_VALIDATION_SKIPS = frozenset({"GetReview", "CliGetReview"})
+
 
 @pytest.mark.network
 def test_operations_still_valid_against_upstream_schema() -> None:
@@ -38,11 +43,12 @@ def test_operations_still_valid_against_upstream_schema() -> None:
 
     fragments = codegen._fragment_definitions()
     failures: list[str] = []
-    composed = [(p.name, codegen._compose(p, fragments)) for p in OPERATIONS]
+    tracked = [p for p in OPERATIONS if p.stem not in _UPSTREAM_VALIDATION_SKIPS]
+    composed = [(p.name, codegen._compose(p, fragments)) for p in tracked]
     failures.extend(
         f"deprecated: {d}" for d in codegen._deprecations(upstream, composed)
     )
-    for path in OPERATIONS:
+    for path in tracked:
         document = parse(codegen._compose(path, fragments))
         errors = validate(upstream, document)
         failures.extend(f"{path.name}: {e.message}" for e in errors)

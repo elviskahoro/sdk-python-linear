@@ -1214,6 +1214,39 @@ async def test_get_issue_state_and_labels_returns_none_when_missing() -> None:
             )
 
 
+async def test_get_review_parses_diff_and_pull_request() -> None:
+    node = {
+        "id": "diff-1",
+        "slugId": "abc123def456",
+        "createdAt": "2026-01-01T00:00:00.000Z",
+        "updatedAt": "2026-01-02T00:00:00.000Z",
+        "fileCount": 2.0,
+        "additions": 5.0,
+        "deletions": 1.0,
+        "pullRequest": {
+            "id": "pr-1",
+            "title": "Example PR",
+            "url": "https://github.com/acme/widgets/pull/1",
+            "status": "open",
+            "sourceBranch": "feat/x",
+            "targetBranch": "main",
+            "number": 1.0,
+            "slugId": "abc123def456",
+        },
+    }
+    with respx.mock:
+        respx.post(API_URL).mock(
+            return_value=httpx.Response(200, json={"data": {"diff": node}}),
+        )
+        async with LinearClient(api_key="key") as client:
+            review = await LinearQueries(client).get_review("abc123def456")
+
+    assert review is not None
+    assert review.pull_request is not None
+    assert review.pull_request.title == "Example PR"
+    assert review.file_count == 2.0
+
+
 async def test_list_issue_details_page_selects_labels_attachments_timestamps() -> None:
     node = {
         **issue_payload("a"),

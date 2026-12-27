@@ -179,6 +179,33 @@ fields = ["id", "name"]
 on = "ProjectStatus"
 fields = ["id", "name", "type"]
 
+[fragments.PullRequestReviewFields]
+on = "PullRequest"
+fields = [
+  "id",
+  "title",
+  "url",
+  "status",
+  "sourceBranch",
+  "targetBranch",
+  "number",
+  "slugId",
+]
+
+[fragments.ReviewFields]
+on = "Diff"
+fields = [
+  "id",
+  "slugId",
+  "createdAt",
+  "updatedAt",
+  "fileCount",
+  "additions",
+  "deletions",
+]
+[fragments.ReviewFields.expand]
+pullRequest = "PullRequestReviewFields"
+
 [fragments.UserLookupFields]
 on = "User"
 fields = ["id", "name", "displayName", "email", "isAssignable", "app"]
@@ -205,6 +232,13 @@ arguments = { id = "$id" }
 kind = "query"
 root = "issue"
 fragment = "IssueStateLabelsFields"
+variables = { id = "String!" }
+arguments = { id = "$id" }
+
+[operations.GetReview]
+kind = "query"
+root = "diff"
+fragment = "ReviewFields"
 variables = { id = "String!" }
 arguments = { id = "$id" }
 
@@ -543,6 +577,13 @@ arguments = { id = "$id" }
 kind = "query"
 root = "project"
 fragment = "ProjectFields"
+variables = { id = "String!" }
+arguments = { id = "$id" }
+
+[operations.CliGetReview]
+kind = "query"
+root = "diff"
+fragment = "ReviewFields"
 variables = { id = "String!" }
 arguments = { id = "$id" }
 

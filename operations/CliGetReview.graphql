@@ -1,0 +1,5 @@
+query CliGetReview($id: String!) {
+  diff(id: $id) {
+    ...ReviewFields
+  }
+}

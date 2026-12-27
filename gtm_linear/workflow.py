@@ -40,6 +40,7 @@ if TYPE_CHECKING:
         IssueStateLabelsFields,
         ProjectFields,
         ProjectRefFields,
+        ReviewFields,
         TeamFields,
         UserFields,
         UserLookupFields,
@@ -152,6 +153,13 @@ class LinearWorkflow:
     @_sync_doc(LinearQueries.get_comment)
     def get_comment(self, comment_id: str) -> CommentWithIssueFields | None:
         return self._run(self.get_comment_async(comment_id))
+
+    async def get_review_async(self, review_id: str) -> ReviewFields | None:
+        return await self._queries.get_review(review_id)
+
+    @_sync_doc(LinearQueries.get_review)
+    def get_review(self, review_id: str) -> ReviewFields | None:
+        return self._run(self.get_review_async(review_id))
 
     async def list_issues_async(
         self,

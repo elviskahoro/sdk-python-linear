@@ -53,6 +53,11 @@ from ._generated.GetIssueStateLabels import (
     GetIssueStateLabelsResult,
     GetIssueStateLabelsVariables,
 )
+from ._generated.GetReview import (
+    DOCUMENT as GET_REVIEW,
+    GetReviewResult,
+    GetReviewVariables,
+)
 from ._generated.GetTeam import (
     DOCUMENT as GET_TEAM,
     GetTeamResult,
@@ -201,6 +206,7 @@ if TYPE_CHECKING:
         IssueLabelRefFields,
         IssueStateLabelsFields,
         ProjectRefFields,
+        ReviewFields,
         TeamFields,
         UserFields,
         UserLookupFields,
@@ -281,6 +287,32 @@ class LinearQueries:
         if not data.get("issue"):
             return None
         return GetIssueStateLabelsResult.model_validate(data).issue
+
+    async def get_review(self, review_id: str) -> ReviewFields | None:
+        """Fetch a Linear review (diff) by id, slug, or review URL.
+
+        Linear accepts review page URLs (``linear.app/.../review/...``), GitHub
+        pull request URLs, UUIDs, and slug identifiers on the ``diff`` query.
+
+        Args:
+            review_id: Review lookup key as accepted by Linear's ``diff`` query.
+
+        Returns:
+            The review diff and linked pull request metadata, or ``None`` if not
+            found or inaccessible.
+        """
+        try:
+            data = await self._client.execute_async(
+                GET_REVIEW,
+                dump_variables(GetReviewVariables(id=review_id)),
+            )
+        except LinearGraphQLError as exc:
+            if any(looks_like_not_found(e, "diff") for e in exc.errors):
+                return None
+            raise
+        if not data.get("diff"):
+            return None
+        return GetReviewResult.model_validate(data).diff
 
     async def get_comment(self, comment_id: str) -> CommentWithIssueFields | None:
         """Fetch a comment by id with its parent issue; ``None`` if not found."""
