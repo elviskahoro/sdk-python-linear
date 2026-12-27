@@ -29,6 +29,11 @@ from scripts import codegen  # noqa: E402
 OPERATIONS = codegen._operation_paths()
 SCHEMA_URL = "https://raw.githubusercontent.com/linear/linear/master/packages/sdk/src/schema.graphql"
 
+# Review reads use the internal ``diff`` query and ``PullRequest`` types that
+# our pinned SDL includes (via workspace introspection) but Linear has not yet
+# published in the public SDK schema on GitHub. Drop each stem when upstream ships it.
+_UPSTREAM_VALIDATION_SKIPS = frozenset({"GetReview", "CliGetReview"})
+
 
 @pytest.mark.network
 def test_operations_still_valid_against_upstream_schema() -> None:
