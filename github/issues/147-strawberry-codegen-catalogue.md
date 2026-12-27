@@ -12,7 +12,7 @@
 
 **Status update (2026-11-14):** pinned 0.340.1; U5 fixed in 0.340.1 (#4737, workaround removed in #220); U1 workaround removed (#209); the `[strawberry]` extra and `_schema.py` are retired (#202). Remaining workarounds: BUG-1/3/4/5/6/8, U2, U6, U8, U9 (all upstream reports still open).
 
-**Status update (2026-12-27):** pinned 0.349.0; U6 fixed in 0.349.0 (strawberry-graphql/strawberry#4740, fixed in strawberry-graphql/strawberry#4746; workaround dropped in #369). Remaining workarounds: BUG-1/3/4/5/6/8, U2, U8, U9 (all upstream reports still open).
+**Status update (2026-12-27):** pinned 0.349.0; U6 fixed in 0.349.0 (strawberry-graphql/strawberry#4740, fixed in strawberry-graphql/strawberry#4746; workaround dropped in #369). Remaining workarounds: BUG-1/3/4/6/8, U2, U8, U9 (all upstream reports still open). BUG-5 was already dropped in #363 (0.347.1); the table and BUG-5 section below now match `scripts/codegen.py`.
 
 **Earlier status update:** U1 is fixed upstream in 0.337.2, and U3 and U4 in 0.337.1; the stale BUG-2/U8 comments in `scripts/codegen.py` are corrected and each workaround is tagged with its upstream report. Work on our side is tracked in #155.
 
@@ -26,7 +26,7 @@ Related: #146 (replace this pipeline with Ariadne Codegen once it supports graph
 | BUG-2 | Description quoting can emit invalid Python | schema-codegen | yes / **fixed** | 6 of 11,367 descriptions | strawberry-graphql/strawberry#4725 (merged) |
 | BUG-3 | Keyword enum values emit invalid Python | schema-codegen | yes / yes | `continue` | strawberry-graphql/strawberry#4543 (PR) |
 | BUG-4 | `JSON` scalar emitted as nonexistent `strawberry.JSON` | schema-codegen | yes / yes | `JSON` | strawberry-graphql/strawberry#4380 (PR) |
-| BUG-5 | Definitions emitted in SDL order, so a default precedes its enum | schema-codegen | yes / yes | sort inputs with enum defaults | strawberry-graphql/strawberry#4734 |
+| BUG-5 | Definitions emitted in SDL order, so a default precedes its enum | schema-codegen | yes / **fixed** | sort inputs with enum defaults | strawberry-graphql/strawberry#4734 (closed; fixed in 0.347.1; workaround dropped in #363) |
 | BUG-6 | Field arguments dropped, so input types are unreachable and every mutation fails | schema-codegen → codegen | yes / yes | 666 argumented fields | strawberry-graphql/strawberry#4735 |
 | BUG-7 | Argumented fields emitted as plain attributes | schema-codegen | yes / yes | same 666 | strawberry-graphql/strawberry#4735 |
 | BUG-8 | Custom scalars use the deprecated `strawberry.scalar(cls)` form | schema-codegen | yes / yes | 16 custom scalars | strawberry-graphql/strawberry#4378, strawberry-graphql/strawberry#4380 |
@@ -61,9 +61,8 @@ Our comment says "an apostrophe emits invalid Python". On 0.328.2 that is no lon
 | `He said "hi" and it's fine` (**both** `"` and `'`) | **`SyntaxError: unterminated string literal`**, emitted as `description='He said "hi" and it's fine'` |
 
 Linear's schema has 6 descriptions containing both characters (out of 11,367).
-**Workaround:** drop **every** description ([`_sanitize_sdl`](https://github.com/elviskahoro/sdk-python-linear/blob/35708cd666c3edea8b617f110461bc23e18899b4/scripts/codegen.py#L379)).
-**Correction:** this only affects the `_schema.py` mirror. `strawberry codegen` never copies descriptions into operation models, even when they are present (strawberry-graphql/strawberry#4743), so removing the scrub would **not** add docs to the SDK's models; that is #150.
-**Fixed upstream** in 0.336.x (strawberry-graphql/strawberry#4725); every quoting combination parses there. The scrub can go after the bump in #155.
+**Correction:** this only affected the retired `_schema.py` mirror. `strawberry codegen` never copies descriptions into operation models, even when they are present (strawberry-graphql/strawberry#4743), so the scrub did **not** gate SDK model docs; that is #150.
+**Workaround (removed):** description stripping in `_sanitize_sdl` was deleted after strawberry 0.336.2 shipped the fix (#162).
 
 ### BUG-3: keyword enum values emit invalid Python
 ```graphql
@@ -76,13 +75,13 @@ enum Action { continue pass none }
 `AttributeError: module 'strawberry' has no attribute 'JSON'` on import. The real scalar is `strawberry.scalars.JSON`.
 **Workaround:** text-replace with an import of `strawberry.scalars.JSON` ([`_patch_schema_module`](https://github.com/elviskahoro/sdk-python-linear/blob/35708cd666c3edea8b617f110461bc23e18899b4/scripts/codegen.py#L475)).
 
-### BUG-5: definitions emitted in SDL order, so an enum default can precede its enum
+### BUG-5: definitions emitted in SDL order, so an enum default can precede its enum (FIXED in strawberry 0.347.1, strawberry#4760)
 ```graphql
 input SortInput { nulls: Nulls = last }
 enum Nulls { first last }
 ```
-`NameError: name 'Nulls' is not defined` at import: `nulls: strawberry.Maybe[Nulls | None] = Nulls.last` runs before `class Nulls`. Linear's sort inputs default to enum members (`PaginationNulls.last`).
-**Workaround:** reorder definitions (scalars, then enums, then inputs, and so on) before generation ([`_sanitize_sdl`](https://github.com/elviskahoro/sdk-python-linear/blob/35708cd666c3edea8b617f110461bc23e18899b4/scripts/codegen.py#L403)).
+`NameError: name 'Nulls' is not defined` at import: `nulls: strawberry.Maybe[Nulls | None] = Nulls.last` ran before `class Nulls`. Linear's sort inputs default to enum members (`PaginationNulls.last`).
+**Workaround (removed):** SDL definition reordering in `_sanitize_sdl` was deleted once strawberry 0.347.1 emits enums before inputs that default to them (#363).
 
 ### BUG-6 / BUG-7: field arguments are dropped
 ```graphql
