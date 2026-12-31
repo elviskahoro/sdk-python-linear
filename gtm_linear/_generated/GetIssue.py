@@ -27,6 +27,8 @@ fragment IssueFields on Issue {
   url
   priority
   dueDate
+  createdAt
+  updatedAt
   state {
     id
     name

@@ -83,6 +83,10 @@ class IssueFields(LinearModel):
     """The priority of the issue. 0 = No priority, 1 = Urgent, 2 = High, 3 = Medium, 4 = Low."""
     due_date: Optional[date]
     """The date at which the issue is due."""
+    created_at: datetime
+    """The time at which the entity was created."""
+    updated_at: datetime
+    """The last time at which the entity was meaningfully updated. This is the same as the creation time if the entity hasn't been updated after creation."""
     state: "IssueFieldsState"
     """The workflow state (issue status) that the issue is currently in. Workflow states represent the issue's progress through the team's workflow, such as Triage, Todo, In Progress, Done, or Canceled."""
     assignee: Optional["UserFields"]
