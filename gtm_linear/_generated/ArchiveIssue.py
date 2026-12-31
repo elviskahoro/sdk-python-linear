@@ -10,7 +10,7 @@ class ArchiveIssueResultIssueArchive(LinearModel):
 
 
 class ArchiveIssueResult(LinearModel):
-    issue_archive: ArchiveIssueResultIssueArchive
+    issue_archive: "ArchiveIssueResultIssueArchive"
     """Archives an issue."""
 
 

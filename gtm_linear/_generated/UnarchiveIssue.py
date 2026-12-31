@@ -10,7 +10,7 @@ class UnarchiveIssueResultIssueUnarchive(LinearModel):
 
 
 class UnarchiveIssueResult(LinearModel):
-    issue_unarchive: UnarchiveIssueResultIssueUnarchive
+    issue_unarchive: "UnarchiveIssueResultIssueUnarchive"
     """Unarchives an issue."""
 
 

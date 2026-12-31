@@ -4,12 +4,12 @@ from .fragments import PageInfoFields, TeamFields
 
 
 class CliTeamsResultTeams(LinearModel):
-    nodes: list[TeamFields]
-    page_info: PageInfoFields
+    nodes: list["TeamFields"]
+    page_info: "PageInfoFields"
 
 
 class CliTeamsResult(LinearModel):
-    teams: CliTeamsResultTeams
+    teams: "CliTeamsResultTeams"
     """All teams whose issues the user can access. This includes public teams and private teams the user is a member of. This may differ from `administrableTeams`, which returns teams whose settings the user can change but whose issues they don't necessarily have access to."""
 
 

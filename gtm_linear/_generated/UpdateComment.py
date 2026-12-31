@@ -9,12 +9,12 @@ class UpdateCommentResultCommentUpdate(LinearModel):
 
     success: bool
     """Whether the operation was successful."""
-    comment: CommentFields
+    comment: "CommentFields"
     """The comment that was created or updated."""
 
 
 class UpdateCommentResult(LinearModel):
-    comment_update: UpdateCommentResultCommentUpdate
+    comment_update: "UpdateCommentResultCommentUpdate"
     """Updates a comment."""
 
 
@@ -39,7 +39,7 @@ class CommentUpdateInput(LinearModel):
 
 class UpdateCommentVariables(LinearModel):
     id: str
-    input: CommentUpdateInput
+    input: "CommentUpdateInput"
 
 
 DOCUMENT = """\

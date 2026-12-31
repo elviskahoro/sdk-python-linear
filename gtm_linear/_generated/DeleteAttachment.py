@@ -10,7 +10,7 @@ class DeleteAttachmentResultAttachmentDelete(LinearModel):
 
 
 class DeleteAttachmentResult(LinearModel):
-    attachment_delete: DeleteAttachmentResultAttachmentDelete
+    attachment_delete: "DeleteAttachmentResultAttachmentDelete"
     """Deletes an issue attachment."""
 
 

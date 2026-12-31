@@ -4,7 +4,7 @@ from .fragments import ProjectFields, ProjectFieldsStatus, ProjectStatusType
 
 
 class CliGetProjectResult(LinearModel):
-    project: ProjectFields
+    project: "ProjectFields"
     """Returns a single project by its identifier or URL slug."""
 
 

@@ -4,7 +4,7 @@ from .fragments import IssueTeamFields, IssueTeamFieldsTeam
 
 
 class CliIssueTeamResult(LinearModel):
-    issue: IssueTeamFields
+    issue: "IssueTeamFields"
     """One specific issue, looked up by its unique identifier."""
 
 

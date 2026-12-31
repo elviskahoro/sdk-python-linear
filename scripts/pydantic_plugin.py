@@ -13,6 +13,7 @@ every non-builtin scalar has a ``python_type``, which Linear's ``JSON`` /
 
 from __future__ import annotations
 
+import keyword
 import re
 import textwrap
 from functools import lru_cache
@@ -127,6 +128,25 @@ class PythonType(StrawberryPythonType):
             self.imports = []
 
 
+def _dict_typed(name: str | None) -> bool:
+    """Linear's filter inputs (``IssueFilter``, ``NullableTeamFilter``, ...).
+
+    The expanded typed models are generated (strawberry#4758), but the SDK's public
+    filter arguments stay plain dicts until typed filters are adopted deliberately:
+    switching them changes call sites, so that is a separate change.
+    """
+    return name is not None and name.endswith("Filter")
+
+
+def _keyword_alias(name: str, line: str) -> str:
+    """Rename a field whose GraphQL name is a Python keyword and alias it back."""
+    renamed = line.replace(f"{name}:", f"{name}_:", 1)
+    alias = f'alias="{name}"'
+    if renamed.endswith("= None"):
+        return f"{renamed[: -len('= None')]}= Field(default=None, {alias})"
+    return f"{renamed} = Field({alias})"
+
+
 class PydanticPlugin(PythonPlugin):
     """Emit ``LinearModel`` subclasses and resolve Linear's custom scalars."""
 
@@ -145,18 +165,6 @@ class PydanticPlugin(PythonPlugin):
         "Duration": PythonType("float"),
         "DateTimeOrDuration": PythonType("Any", "typing"),
         "TimelessDateOrDuration": PythonType("Any", "typing"),
-        # Stubbed by codegen.OPAQUE_INPUTS: Linear's filter graph is too large and
-        # too deeply nested to expand. Callers pass plain dicts; Linear validates.
-        "IssueFilter": PythonType("dict[str, Any]", imports=[("typing", "Any")]),
-        "TeamFilter": PythonType("dict[str, Any]", imports=[("typing", "Any")]),
-        "WorkflowStateFilter": PythonType(
-            "dict[str, Any]",
-            imports=[("typing", "Any")],
-        ),
-        "UserFilter": PythonType("dict[str, Any]", imports=[("typing", "Any")]),
-        "ProjectFilter": PythonType("dict[str, Any]", imports=[("typing", "Any")]),
-        "IssueLabelFilter": PythonType("dict[str, Any]", imports=[("typing", "Any")]),
-        "CommentFilter": PythonType("dict[str, Any]", imports=[("typing", "Any")]),
     }
 
     def _print_scalar_type(self, type_: GraphQLScalar) -> str:
@@ -185,6 +193,12 @@ class PydanticPlugin(PythonPlugin):
             for module, name in self._imports_for(mapped):
                 self.imports[module].add(name)
             return mapped.type
+
+        if _dict_typed(getattr(type_, "name", None)):
+            # The expanded input is still generated where a class needs it; the
+            # public *Variables arguments keep the dict type callers pass today.
+            self.imports["typing"].add("Any")
+            return "dict[str, Any]"
 
         return super()._get_type_name(type_)
 
@@ -276,6 +290,11 @@ class PydanticPlugin(PythonPlugin):
         line = super()._print_field(field)
         if self._is_variables:
             return self._variables_field(field, line)
+        if keyword.iskeyword(field.name):
+            # Linear's filters have `in`, `and`, `or`: a bare `in:` is a SyntaxError.
+            # Keep the snake-case attribute legal and the wire name exact via alias.
+            self.imports["pydantic"].add("Field")
+            line = _keyword_alias(field.name, line)
         if self._gql_type is None:
             return line
         _, field_docs = _descriptions()

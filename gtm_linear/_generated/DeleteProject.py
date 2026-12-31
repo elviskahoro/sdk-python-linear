@@ -10,7 +10,7 @@ class DeleteProjectResultProjectDelete(LinearModel):
 
 
 class DeleteProjectResult(LinearModel):
-    project_delete: DeleteProjectResultProjectDelete
+    project_delete: "DeleteProjectResultProjectDelete"
     """Deletes (trashes) a project. The project can be restored later with projectUnarchive."""
 
 

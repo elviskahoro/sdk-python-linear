@@ -9,12 +9,12 @@ class RemoveIssueLabelResultIssueRemoveLabel(LinearModel):
 
     success: bool
     """Whether the operation was successful."""
-    issue: Optional[IssueFields]
+    issue: Optional["IssueFields"]
     """The issue that was created or updated."""
 
 
 class RemoveIssueLabelResult(LinearModel):
-    issue_remove_label: RemoveIssueLabelResultIssueRemoveLabel
+    issue_remove_label: "RemoveIssueLabelResultIssueRemoveLabel"
     """Removes a label from an issue."""
 
 

@@ -12,8 +12,8 @@ from .fragments import (
 
 
 class GetCommentWithChildrenResultCommentChildren(LinearModel):
-    nodes: list[IssueContextCommentFields]
-    page_info: PageInfoFields
+    nodes: list["IssueContextCommentFields"]
+    page_info: "PageInfoFields"
 
 
 class GetCommentWithChildrenResultComment(LinearModel):
@@ -25,12 +25,12 @@ class GetCommentWithChildrenResultComment(LinearModel):
     """The comment content in markdown format. This is a derived representation of the canonical bodyData ProseMirror content."""
     created_at: datetime
     """The time at which the entity was created."""
-    children: GetCommentWithChildrenResultCommentChildren
+    children: "GetCommentWithChildrenResultCommentChildren"
     """The children of the comment."""
 
 
 class GetCommentWithChildrenResult(LinearModel):
-    comment: GetCommentWithChildrenResultComment
+    comment: "GetCommentWithChildrenResultComment"
     """A specific comment."""
 
 

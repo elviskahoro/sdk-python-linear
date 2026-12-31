@@ -7,12 +7,12 @@ from .fragments import UploadFileFields, UploadFileFieldsHeaders
 class FileUploadResultFileUpload(LinearModel):
     success: bool
     """Whether the operation was successful."""
-    upload_file: Optional[UploadFileFields]
+    upload_file: Optional["UploadFileFields"]
     """The upload file details including signed URL, asset URL, and required headers. Null if the upload could not be prepared."""
 
 
 class FileUploadResult(LinearModel):
-    file_upload: FileUploadResultFileUpload
+    file_upload: "FileUploadResultFileUpload"
     """XHR request payload to upload an images, video and other attachments directly to Linear's cloud storage."""
 
 

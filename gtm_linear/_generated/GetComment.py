@@ -10,7 +10,7 @@ from .fragments import (
 
 
 class GetCommentResult(LinearModel):
-    comment: CommentWithIssueFields
+    comment: "CommentWithIssueFields"
     """A specific comment."""
 
 

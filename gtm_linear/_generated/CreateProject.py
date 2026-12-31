@@ -20,12 +20,12 @@ class CreateProjectResultProjectCreate(LinearModel):
 
     success: bool
     """Whether the operation was successful."""
-    project: Optional[ProjectFields]
+    project: Optional["ProjectFields"]
     """The project that was created or updated."""
 
 
 class CreateProjectResult(LinearModel):
-    project_create: CreateProjectResultProjectCreate
+    project_create: "CreateProjectResultProjectCreate"
     """Creates a new project."""
 
 
@@ -81,7 +81,7 @@ class ProjectCreateInput(LinearModel):
 
 
 class CreateProjectVariables(LinearModel):
-    input: ProjectCreateInput
+    input: "ProjectCreateInput"
 
 
 DOCUMENT = """\

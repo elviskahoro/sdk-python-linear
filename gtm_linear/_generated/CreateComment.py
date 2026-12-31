@@ -10,12 +10,12 @@ class CreateCommentResultCommentCreate(LinearModel):
 
     success: bool
     """Whether the operation was successful."""
-    comment: CommentFields
+    comment: "CommentFields"
     """The comment that was created or updated."""
 
 
 class CreateCommentResult(LinearModel):
-    comment_create: CreateCommentResultCommentCreate
+    comment_create: "CreateCommentResultCommentCreate"
     """Creates a new comment."""
 
 
@@ -61,7 +61,7 @@ class CommentCreateInput(LinearModel):
 
 
 class CreateCommentVariables(LinearModel):
-    input: CommentCreateInput
+    input: "CommentCreateInput"
 
 
 DOCUMENT = """\

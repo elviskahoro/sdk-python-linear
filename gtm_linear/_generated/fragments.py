@@ -83,11 +83,11 @@ class IssueFields(LinearModel):
     """The priority of the issue. 0 = No priority, 1 = Urgent, 2 = High, 3 = Medium, 4 = Low."""
     due_date: Optional[date]
     """The date at which the issue is due."""
-    state: IssueFieldsState
+    state: "IssueFieldsState"
     """The workflow state (issue status) that the issue is currently in. Workflow states represent the issue's progress through the team's workflow, such as Triage, Todo, In Progress, Done, or Canceled."""
-    assignee: Optional[UserFields]
+    assignee: Optional["UserFields"]
     """The user to whom the issue is assigned. Null if the issue is unassigned."""
-    project: Optional[IssueFieldsProject]
+    project: Optional["IssueFieldsProject"]
     """The project that the issue is associated with. Null if the issue is not part of any project."""
 
 
@@ -117,7 +117,7 @@ class ProjectFields(LinearModel):
     """The short description of the project."""
     target_date: Optional[date]
     """The estimated completion date of the project. Null if no target date is set."""
-    status: ProjectFieldsStatus
+    status: "ProjectFieldsStatus"
     """The current project status. Defines the project's position in its lifecycle (e.g., backlog, planned, started, paused, completed, canceled)."""
 
 
@@ -159,7 +159,7 @@ class ReviewFields(LinearModel):
     """[Internal] The total number of added lines across the diff."""
     deletions: float
     """[Internal] The total number of deleted lines across the diff."""
-    pull_request: Optional[PullRequestReviewFields]
+    pull_request: Optional["PullRequestReviewFields"]
     """The pull request the diff was promoted to when opened for review."""
 
 
@@ -177,7 +177,7 @@ class IssueTeamFields(LinearModel):
 
     id: str
     """The unique identifier of the entity."""
-    team: IssueTeamFieldsTeam
+    team: "IssueTeamFieldsTeam"
     """The team that the issue belongs to. Every issue must belong to exactly one team, which determines the available workflow states, labels, and other team-specific configuration."""
 
 
@@ -312,9 +312,9 @@ class IssueRelationFields(LinearModel):
     """The time at which the entity was created."""
     updated_at: datetime
     """The last time at which the entity was meaningfully updated. This is the same as the creation time if the entity hasn't been updated after creation."""
-    issue: IssueRelationFieldsIssue
+    issue: "IssueRelationFieldsIssue"
     """The source issue whose relationship is being described. This is the issue from which the relation originates."""
-    related_issue: IssueRelationFieldsRelatedIssue
+    related_issue: "IssueRelationFieldsRelatedIssue"
     """The target issue that the source issue is related to. The relation type describes how the source issue relates to this issue."""
 
 
@@ -338,7 +338,7 @@ class UploadFileFields(LinearModel):
     """The size of the uploaded file."""
     upload_url: str
     """The pre-signed URL to which the file should be uploaded via a PUT request."""
-    headers: list[UploadFileFieldsHeaders]
+    headers: list["UploadFileFieldsHeaders"]
     """HTTP headers that must be included in the PUT request to the upload URL."""
 
 
@@ -375,7 +375,7 @@ class AttachmentLookupIssueFieldsState(LinearModel):
 
 
 class AttachmentLookupIssueFieldsAttachments(LinearModel):
-    nodes: list[IssueContextAttachmentFields]
+    nodes: list["IssueContextAttachmentFields"]
 
 
 class AttachmentLookupIssueFields(LinearModel):
@@ -391,9 +391,9 @@ class AttachmentLookupIssueFields(LinearModel):
     """Issue URL."""
     created_at: datetime
     """The time at which the entity was created."""
-    state: AttachmentLookupIssueFieldsState
+    state: "AttachmentLookupIssueFieldsState"
     """The workflow state (issue status) that the issue is currently in. Workflow states represent the issue's progress through the team's workflow, such as Triage, Todo, In Progress, Done, or Canceled."""
-    attachments: AttachmentLookupIssueFieldsAttachments
+    attachments: "AttachmentLookupIssueFieldsAttachments"
     """Attachments associated with the issue."""
 
 
@@ -443,13 +443,13 @@ class CommentWithIssueFields(LinearModel):
     """The time at which the entity was created."""
     updated_at: datetime
     """The last time at which the entity was meaningfully updated. This is the same as the creation time if the entity hasn't been updated after creation."""
-    user: Optional[UserFields]
+    user: Optional["UserFields"]
     """The user who wrote the comment. Null for comments created by integrations or bots without a user association."""
-    external_user: Optional[CommentWithIssueFieldsExternalUser]
+    external_user: Optional["CommentWithIssueFieldsExternalUser"]
     """The external user who wrote the comment, when the comment was created through an integration such as Slack or Intercom. Null for comments created by workspace users."""
-    issue: Optional[CommentWithIssueFieldsIssue]
+    issue: Optional["CommentWithIssueFieldsIssue"]
     """The issue that the comment is associated with. Null if the comment belongs to a different parent entity type."""
-    parent: Optional[CommentWithIssueFieldsParent]
+    parent: Optional["CommentWithIssueFieldsParent"]
     """The parent comment under which the current comment is nested. Null for top-level comments that are not replies."""
 
 
@@ -484,11 +484,11 @@ class IssueContextCommentFields(LinearModel):
     """Comment's URL."""
     created_at: datetime
     """The time at which the entity was created."""
-    user: Optional[UserFields]
+    user: Optional["UserFields"]
     """The user who wrote the comment. Null for comments created by integrations or bots without a user association."""
-    external_user: Optional[IssueContextCommentFieldsExternalUser]
+    external_user: Optional["IssueContextCommentFieldsExternalUser"]
     """The external user who wrote the comment, when the comment was created through an integration such as Slack or Intercom. Null for comments created by workspace users."""
-    parent: Optional[IssueContextCommentFieldsParent]
+    parent: Optional["IssueContextCommentFieldsParent"]
     """The parent comment under which the current comment is nested. Null for top-level comments that are not replies."""
 
 
@@ -502,7 +502,7 @@ class IssueStateLabelsFieldsState(LinearModel):
 
 
 class IssueStateLabelsFieldsLabels(LinearModel):
-    nodes: list[IssueLabelRefFields]
+    nodes: list["IssueLabelRefFields"]
 
 
 class IssueStateLabelsFields(LinearModel):
@@ -512,9 +512,9 @@ class IssueStateLabelsFields(LinearModel):
     """The unique identifier of the entity."""
     identifier: str
     """Issue's human readable identifier (e.g. ENG-123)."""
-    state: IssueStateLabelsFieldsState
+    state: "IssueStateLabelsFieldsState"
     """The workflow state (issue status) that the issue is currently in. Workflow states represent the issue's progress through the team's workflow, such as Triage, Todo, In Progress, Done, or Canceled."""
-    labels: IssueStateLabelsFieldsLabels
+    labels: "IssueStateLabelsFieldsLabels"
     """Labels associated with this issue."""
 
 
@@ -548,11 +548,11 @@ class IssueDetailFieldsProject(LinearModel):
 
 
 class IssueDetailFieldsLabels(LinearModel):
-    nodes: list[IssueLabelRefFields]
+    nodes: list["IssueLabelRefFields"]
 
 
 class IssueDetailFieldsAttachments(LinearModel):
-    nodes: list[AttachmentRefFields]
+    nodes: list["AttachmentRefFields"]
 
 
 class IssueDetailFields(LinearModel):
@@ -578,15 +578,15 @@ class IssueDetailFields(LinearModel):
     """The time at which the issue was moved into canceled state."""
     archived_at: Optional[datetime]
     """The time at which the entity was archived. Null if the entity has not been archived."""
-    state: IssueDetailFieldsState
+    state: "IssueDetailFieldsState"
     """The workflow state (issue status) that the issue is currently in. Workflow states represent the issue's progress through the team's workflow, such as Triage, Todo, In Progress, Done, or Canceled."""
-    assignee: Optional[UserFields]
+    assignee: Optional["UserFields"]
     """The user to whom the issue is assigned. Null if the issue is unassigned."""
-    project: Optional[IssueDetailFieldsProject]
+    project: Optional["IssueDetailFieldsProject"]
     """The project that the issue is associated with. Null if the issue is not part of any project."""
-    labels: IssueDetailFieldsLabels
+    labels: "IssueDetailFieldsLabels"
     """Labels associated with this issue."""
-    attachments: IssueDetailFieldsAttachments
+    attachments: "IssueDetailFieldsAttachments"
     """Attachments associated with the issue."""
 
 
@@ -625,9 +625,9 @@ class IssueContextRelationFields(LinearModel):
     """The type of relationship between the source issue and the related issue. Possible values include blocks, duplicate, and related."""
     created_at: datetime
     """The time at which the entity was created."""
-    issue: IssueContextRelationFieldsIssue
+    issue: "IssueContextRelationFieldsIssue"
     """The source issue whose relationship is being described. This is the issue from which the relation originates."""
-    related_issue: IssueContextRelationFieldsRelatedIssue
+    related_issue: "IssueContextRelationFieldsRelatedIssue"
     """The target issue that the source issue is related to. The relation type describes how the source issue relates to this issue."""
 
 
@@ -690,11 +690,11 @@ class IssueSearchResultFields(LinearModel):
     """Issue URL."""
     priority: float
     """The priority of the issue. 0 = No priority, 1 = Urgent, 2 = High, 3 = Medium, 4 = Low."""
-    state: IssueSearchResultFieldsState
+    state: "IssueSearchResultFieldsState"
     """The workflow state (issue status) that the issue is currently in. Workflow states represent the issue's progress through the team's workflow, such as Triage, Todo, In Progress, Done, or Canceled."""
-    assignee: Optional[UserFields]
+    assignee: Optional["UserFields"]
     """The user to whom the issue is assigned. Null if the issue is unassigned."""
-    project: Optional[IssueSearchResultFieldsProject]
+    project: Optional["IssueSearchResultFieldsProject"]
     """The project that the issue is associated with. Null if the issue is not part of any project."""
-    team: IssueSearchResultFieldsTeam
+    team: "IssueSearchResultFieldsTeam"
     """The team that the issue belongs to. Every issue must belong to exactly one team, which determines the available workflow states, labels, and other team-specific configuration."""

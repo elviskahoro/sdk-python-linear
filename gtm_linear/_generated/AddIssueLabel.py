@@ -9,12 +9,12 @@ class AddIssueLabelResultIssueAddLabel(LinearModel):
 
     success: bool
     """Whether the operation was successful."""
-    issue: Optional[IssueFields]
+    issue: Optional["IssueFields"]
     """The issue that was created or updated."""
 
 
 class AddIssueLabelResult(LinearModel):
-    issue_add_label: AddIssueLabelResultIssueAddLabel
+    issue_add_label: "AddIssueLabelResultIssueAddLabel"
     """Adds a label to an issue."""
 
 

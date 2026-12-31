@@ -30,7 +30,7 @@ def _prune(
     touched: dict[str, set[str]],
     whole: set[str] | None = None,
 ) -> str:
-    return codegen._prune(schema, touched, whole or set(), set())  # type: ignore[arg-type]
+    return codegen._prune(schema, touched, whole or set())  # type: ignore[arg-type]
 
 
 def _prune_query(schema: object, field: str, whole: set[str] | None = None) -> str:

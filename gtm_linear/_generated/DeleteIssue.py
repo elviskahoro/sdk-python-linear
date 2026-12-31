@@ -11,7 +11,7 @@ class DeleteIssueResultIssueDelete(LinearModel):
 
 
 class DeleteIssueResult(LinearModel):
-    issue_delete: DeleteIssueResultIssueDelete
+    issue_delete: "DeleteIssueResultIssueDelete"
     """Deletes (trashes) an issue."""
 
 

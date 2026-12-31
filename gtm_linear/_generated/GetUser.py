@@ -4,7 +4,7 @@ from .fragments import UserFields
 
 
 class GetUserResult(LinearModel):
-    user: UserFields
+    user: "UserFields"
     """Fetches a specific user by their ID."""
 
 

@@ -11,19 +11,19 @@ from .fragments import (
 
 
 class ListCommentChildrenResultCommentChildren(LinearModel):
-    nodes: list[IssueContextCommentFields]
-    page_info: PageInfoFields
+    nodes: list["IssueContextCommentFields"]
+    page_info: "PageInfoFields"
 
 
 class ListCommentChildrenResultComment(LinearModel):
     """A comment associated with an issue, project update, initiative update, document content, post, project, or initiative. Comments support rich text (ProseMirror), emoji reactions, and threaded replies via parentId. Comments can be created by workspace users or by external users through integrations (e.g., Slack, Intercom). Each comment belongs to exactly one parent entity."""
 
-    children: ListCommentChildrenResultCommentChildren
+    children: "ListCommentChildrenResultCommentChildren"
     """The children of the comment."""
 
 
 class ListCommentChildrenResult(LinearModel):
-    comment: ListCommentChildrenResultComment
+    comment: "ListCommentChildrenResultComment"
     """A specific comment."""
 
 
