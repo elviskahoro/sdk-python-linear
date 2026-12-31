@@ -4,7 +4,7 @@ from .fragments import IssueFields, IssueFieldsProject, IssueFieldsState, UserFi
 
 
 class GetIssueResult(LinearModel):
-    issue: IssueFields
+    issue: "IssueFields"
     """One specific issue, looked up by its unique identifier."""
 
 

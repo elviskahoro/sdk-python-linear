@@ -4,7 +4,7 @@ from .fragments import PullRequestReviewFields, PullRequestStatus, ReviewFields
 
 
 class GetReviewResult(LinearModel):
-    diff: ReviewFields
+    diff: "ReviewFields"
     """[Internal] A specific diff."""
 
 

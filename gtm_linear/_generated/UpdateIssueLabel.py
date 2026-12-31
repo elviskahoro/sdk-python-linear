@@ -10,12 +10,12 @@ class UpdateIssueLabelResultIssueLabelUpdate(LinearModel):
 
     success: bool
     """Whether the operation was successful."""
-    issue_label: IssueLabelRefFields
+    issue_label: "IssueLabelRefFields"
     """The label that was created or updated."""
 
 
 class UpdateIssueLabelResult(LinearModel):
-    issue_label_update: UpdateIssueLabelResultIssueLabelUpdate
+    issue_label_update: "UpdateIssueLabelResultIssueLabelUpdate"
     """Updates a label."""
 
 
@@ -38,7 +38,7 @@ class IssueLabelUpdateInput(LinearModel):
 
 class UpdateIssueLabelVariables(LinearModel):
     id: str
-    input: IssueLabelUpdateInput
+    input: "IssueLabelUpdateInput"
 
 
 DOCUMENT = """\

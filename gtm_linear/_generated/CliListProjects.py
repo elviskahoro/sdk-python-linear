@@ -10,12 +10,12 @@ from .fragments import (
 
 
 class CliListProjectsResultProjects(LinearModel):
-    nodes: list[ProjectFields]
-    page_info: PageInfoFields
+    nodes: list["ProjectFields"]
+    page_info: "PageInfoFields"
 
 
 class CliListProjectsResult(LinearModel):
-    projects: CliListProjectsResultProjects
+    projects: "CliListProjectsResultProjects"
     """Returns all projects in the workspace, with optional filtering and sorting."""
 
 

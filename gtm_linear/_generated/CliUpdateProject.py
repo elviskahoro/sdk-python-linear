@@ -39,12 +39,12 @@ class CliUpdateProjectResultProjectUpdate(LinearModel):
 
     success: bool
     """Whether the operation was successful."""
-    project: Optional[ProjectFields]
+    project: Optional["ProjectFields"]
     """The project that was created or updated."""
 
 
 class CliUpdateProjectResult(LinearModel):
-    project_update: CliUpdateProjectResultProjectUpdate
+    project_update: "CliUpdateProjectResultProjectUpdate"
     """Updates a project."""
 
 
@@ -119,7 +119,7 @@ class ProjectUpdateInput(LinearModel):
 
 class CliUpdateProjectVariables(LinearModel):
     id: str
-    input: ProjectUpdateInput
+    input: "ProjectUpdateInput"
 
 
 DOCUMENT = """\

@@ -10,12 +10,12 @@ class CreateIssueLabelResultIssueLabelCreate(LinearModel):
 
     success: bool
     """Whether the operation was successful."""
-    issue_label: IssueLabelRefFields
+    issue_label: "IssueLabelRefFields"
     """The label that was created or updated."""
 
 
 class CreateIssueLabelResult(LinearModel):
-    issue_label_create: CreateIssueLabelResultIssueLabelCreate
+    issue_label_create: "CreateIssueLabelResultIssueLabelCreate"
     """Creates a new label."""
 
 
@@ -41,7 +41,7 @@ class IssueLabelCreateInput(LinearModel):
 
 
 class CreateIssueLabelVariables(LinearModel):
-    input: IssueLabelCreateInput
+    input: "IssueLabelCreateInput"
 
 
 DOCUMENT = """\

@@ -10,7 +10,7 @@ class DeleteIssueLabelResultIssueLabelDelete(LinearModel):
 
 
 class DeleteIssueLabelResult(LinearModel):
-    issue_label_delete: DeleteIssueLabelResultIssueLabelDelete
+    issue_label_delete: "DeleteIssueLabelResultIssueLabelDelete"
     """Deletes an issue label."""
 
 

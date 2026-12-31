@@ -10,7 +10,7 @@ class DeleteCommentResultCommentDelete(LinearModel):
 
 
 class DeleteCommentResult(LinearModel):
-    comment_delete: DeleteCommentResultCommentDelete
+    comment_delete: "DeleteCommentResultCommentDelete"
     """Deletes a comment."""
 
 

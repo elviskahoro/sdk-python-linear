@@ -23,12 +23,12 @@ class CreateIssueRelationResultIssueRelationCreate(LinearModel):
 
     success: bool
     """Whether the operation was successful."""
-    issue_relation: IssueRelationFields
+    issue_relation: "IssueRelationFields"
     """The issue relation that was created or updated."""
 
 
 class CreateIssueRelationResult(LinearModel):
-    issue_relation_create: CreateIssueRelationResultIssueRelationCreate
+    issue_relation_create: "CreateIssueRelationResultIssueRelationCreate"
     """Creates a new issue relation."""
 
 
@@ -46,7 +46,7 @@ class IssueRelationCreateInput(LinearModel):
 
 
 class CreateIssueRelationVariables(LinearModel):
-    input: IssueRelationCreateInput
+    input: "IssueRelationCreateInput"
 
 
 DOCUMENT = """\

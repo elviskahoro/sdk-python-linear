@@ -9,7 +9,7 @@ from .fragments import (
 
 
 class GetIssueStateLabelsResult(LinearModel):
-    issue: IssueStateLabelsFields
+    issue: "IssueStateLabelsFields"
     """One specific issue, looked up by its unique identifier."""
 
 

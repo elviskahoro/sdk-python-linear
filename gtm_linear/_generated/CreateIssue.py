@@ -18,12 +18,12 @@ class CreateIssueResultIssueCreate(LinearModel):
 
     success: bool
     """Whether the operation was successful."""
-    issue: Optional[IssueFields]
+    issue: Optional["IssueFields"]
     """The issue that was created or updated."""
 
 
 class CreateIssueResult(LinearModel):
-    issue_create: CreateIssueResultIssueCreate
+    issue_create: "CreateIssueResultIssueCreate"
     """Creates a new issue."""
 
 
@@ -105,7 +105,7 @@ class IssueCreateInput(LinearModel):
 
 
 class CreateIssueVariables(LinearModel):
-    input: IssueCreateInput
+    input: "IssueCreateInput"
 
 
 DOCUMENT = """\

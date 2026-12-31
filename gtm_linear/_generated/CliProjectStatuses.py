@@ -4,11 +4,11 @@ from .fragments import ProjectStatusFields, ProjectStatusType
 
 
 class CliProjectStatusesResultProjectStatuses(LinearModel):
-    nodes: list[ProjectStatusFields]
+    nodes: list["ProjectStatusFields"]
 
 
 class CliProjectStatusesResult(LinearModel):
-    project_statuses: CliProjectStatusesResultProjectStatuses
+    project_statuses: "CliProjectStatusesResultProjectStatuses"
     """Returns all project statuses in the workspace."""
 
 

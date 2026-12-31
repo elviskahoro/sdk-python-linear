@@ -18,12 +18,12 @@ class BatchCreateIssuesResultIssueBatchCreate(LinearModel):
 
     success: bool
     """Whether the operation was successful."""
-    issues: list[IssueFields]
+    issues: list["IssueFields"]
     """The issues that were updated."""
 
 
 class BatchCreateIssuesResult(LinearModel):
-    issue_batch_create: BatchCreateIssuesResultIssueBatchCreate
+    issue_batch_create: "BatchCreateIssuesResultIssueBatchCreate"
     """Creates a list of issues in one transaction."""
 
 
@@ -107,12 +107,12 @@ class IssueCreateInput(LinearModel):
 class IssueBatchCreateInput(LinearModel):
     """Input for creating multiple issues at once in a batch operation. Up to 50 issues can be created in a single batch."""
 
-    issues: list[IssueCreateInput]
+    issues: list["IssueCreateInput"]
     """The issues to create."""
 
 
 class BatchCreateIssuesVariables(LinearModel):
-    input: IssueBatchCreateInput
+    input: "IssueBatchCreateInput"
 
 
 DOCUMENT = """\

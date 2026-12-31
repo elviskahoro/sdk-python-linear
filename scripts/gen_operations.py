@@ -45,7 +45,6 @@ from graphql import (
 SCRIPT_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(SCRIPT_DIR.parent))
 
-from scripts.codegen import OPAQUE_INPUTS  # noqa: E402
 from scripts.deprecations import find_deprecations  # noqa: E402
 
 REPO_ROOT = SCRIPT_DIR.parent
@@ -403,7 +402,6 @@ def generate(out_dir: Path) -> list[str]:
     deprecated = find_deprecations(
         schema,
         [("_fragments.graphql", "\n".join(rendered_fragments)), *rendered_ops.items()],
-        OPAQUE_INPUTS,
     )
     if deprecated:
         listing = "\n".join(f"    {d}" for d in deprecated)

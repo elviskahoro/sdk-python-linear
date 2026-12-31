@@ -118,3 +118,22 @@ Also add to `KNOWN_IMPORTS` in `scripts/codegen.py`:
 - Deferred generator: [#199](https://github.com/elviskahoro/sdk-python-linear/issues/199)
 - Parent: [#155](https://github.com/elviskahoro/sdk-python-linear/issues/155)
 - Upstream: [strawberry#4736](https://github.com/strawberry-graphql/strawberry/issues/4736), [strawberry#4758](https://github.com/strawberry-graphql/strawberry/pull/4758)
+## Results: strawberry 0.350.4+ (2026-12-31)
+
+strawberry#4758 merged 2026-12-30 and first shipped in **0.350.4** (locked: 0.350.5). Verified in the repo, not scratch:
+
+| Check | Result |
+| --- | --- |
+| `OPAQUE_INPUTS` emptied, floor `>=0.350.4` | `codegen.py` generates the full filter closure (205 types, 0 opaque) |
+| First failure | `in` (and `and`/`or`) field names are Python keywords: a SyntaxError in generated code |
+| Fix | `scripts/pydantic_plugin.py` `_keyword_alias`: attribute `in_` with `Field(alias="in")`; wire name preserved (`tests/test_codegen_keyword_fields.py`) |
+| `codegen.py --check`, `gen_operations.py --check`, `gen_filters.py --check` | pass |
+| `pytest -q` | 744 passed, 59 skipped |
+| Trunk (`rwx run .rwx/lint.yml`) | succeeded |
+
+Kept deliberately:
+
+- Public filter arguments are still `dict[str, Any]`. The plugin maps any input named `*Filter` to a dict in `*Variables` fields (`_dict_typed`). Switching them to typed models changes call sites and is a separate change.
+- `gtm_linear/_generated_filters/` and `scripts/gen_filters.py` stay. They supply the `extra="forbid"` typo guarantee that the generated models (`LinearModel`, `extra="ignore"`) do not.
+
+Open cost: the expanded closure is emitted into each of the 53 operation modules, about 35k added generated lines. The next change should dedupe shared inputs into `fragments.py` or a shared module and measure import time.

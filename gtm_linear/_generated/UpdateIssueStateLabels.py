@@ -23,12 +23,12 @@ class UpdateIssueStateLabelsResultIssueUpdate(LinearModel):
 
     success: bool
     """Whether the operation was successful."""
-    issue: Optional[IssueStateLabelsFields]
+    issue: Optional["IssueStateLabelsFields"]
     """The issue that was created or updated."""
 
 
 class UpdateIssueStateLabelsResult(LinearModel):
-    issue_update: UpdateIssueStateLabelsResultIssueUpdate
+    issue_update: "UpdateIssueStateLabelsResultIssueUpdate"
     """Updates an issue."""
 
 
@@ -107,7 +107,7 @@ class IssueUpdateInput(LinearModel):
 
 class UpdateIssueStateLabelsVariables(LinearModel):
     id: str
-    input: IssueUpdateInput
+    input: "IssueUpdateInput"
 
 
 DOCUMENT = """\
