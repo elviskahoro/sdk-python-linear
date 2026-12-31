@@ -128,14 +128,9 @@ class PythonType(StrawberryPythonType):
             self.imports = []
 
 
-def _dict_typed(name: str | None) -> bool:
-    """Linear's filter inputs (``IssueFilter``, ``NullableTeamFilter``, ...).
-
-    The expanded typed models are generated (strawberry#4758), but the SDK's public
-    filter arguments stay plain dicts until typed filters are adopted deliberately:
-    switching them changes call sites, so that is a separate change.
-    """
-    return name is not None and name.endswith("Filter")
+def _typed_filter(name: str) -> bool:
+    """Linear's filter inputs; codegen declares them as scalars (see codegen._prune)."""
+    return name.endswith("Filter")
 
 
 def _keyword_alias(name: str, line: str) -> str:
@@ -145,6 +140,9 @@ def _keyword_alias(name: str, line: str) -> str:
     if renamed.endswith("= None"):
         return f"{renamed[: -len('= None')]}= Field(default=None, {alias})"
     return f"{renamed} = Field({alias})"
+
+
+FILTERS_MODULE = "gtm_linear._generated_filters"
 
 
 class PydanticPlugin(PythonPlugin):
@@ -169,7 +167,7 @@ class PydanticPlugin(PythonPlugin):
 
     def _print_scalar_type(self, type_: GraphQLScalar) -> str:
         # Mapped scalars need no NewType alias; emitting one would shadow the import.
-        if type_.name in self.SCALARS_TO_PYTHON_TYPES:
+        if type_.name in self.SCALARS_TO_PYTHON_TYPES or _typed_filter(type_.name):
             return ""
         return super()._print_scalar_type(type_)
 
@@ -194,11 +192,11 @@ class PydanticPlugin(PythonPlugin):
                 self.imports[module].add(name)
             return mapped.type
 
-        if _dict_typed(getattr(type_, "name", None)):
-            # The expanded input is still generated where a class needs it; the
-            # public *Variables arguments keep the dict type callers pass today.
-            self.imports["typing"].add("Any")
-            return "dict[str, Any]"
+        if isinstance(type_, GraphQLScalar) and _typed_filter(type_.name):
+            # The typed model is generated once in gtm_linear/_generated_filters
+            # (scripts/gen_filters.py), shared by every operation module.
+            self.imports[FILTERS_MODULE].add(type_.name)
+            return type_.name
 
         return super()._get_type_name(type_)
 

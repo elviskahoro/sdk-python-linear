@@ -9,7 +9,7 @@ the hand-rolled `_parse_issue`/`_parse_user` helpers are gone.
 from __future__ import annotations
 
 from contextlib import aclosing
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 from ._generated.CliResolveLabel import (
     DOCUMENT as RESOLVE_LABEL,
@@ -157,6 +157,20 @@ from ._generated.fragments import (
     IssueSearchResultFields,
     WorkflowStateFields,
 )
+from ._generated_filters import (
+    AttachmentCollectionFilter,
+    AttachmentFilter,
+    IDComparator,
+    IssueFilter,
+    IssueLabelFilter,
+    NullableTeamFilter,
+    ProjectFilter,
+    StringComparator,
+    TeamCollectionFilter,
+    TeamFilter,
+    UserFilter,
+    WorkflowStateFilter,
+)
 from .exceptions import (
     LinearGraphQLError,
     LinearWorkflowStateLookupError,
@@ -179,25 +193,6 @@ def _empty_page_payload() -> dict[str, object]:
     }
 
 
-def _dump_issue_filter(
-    filter: IssueFilter | dict[str, Any] | None,  # noqa: A002
-) -> dict[str, Any] | None:
-    """Coerce a typed ``IssueFilter`` to the plain dict the variables models carry.
-
-    Dicts pass through unchanged, so the existing dict path stays
-    byte-identical on the wire. Typed input dumps by alias with ``None``
-    fields omitted: Linear's grammar expresses null checks via the ``null``
-    field on ``Nullable*Comparator`` models, never via an explicit null, so
-    omitting unset fields is semantics-preserving. This module never imports
-    the generated package at runtime, so dict-only callers never pay for the
-    filter closure; a typed filter only arrives from a caller who imported
-    ``gtm_linear._generated_filters`` themselves.
-    """
-    if filter is None or isinstance(filter, dict):
-        return filter
-    return filter.model_dump(mode="json", by_alias=True, exclude_none=True)
-
-
 if TYPE_CHECKING:
     from collections.abc import AsyncGenerator, AsyncIterator
 
@@ -211,7 +206,7 @@ if TYPE_CHECKING:
         UserFields,
         UserLookupFields,
     )
-    from ._generated_filters import IssueFilter
+    from ._generated_filters import CommentFilter
     from .client import LinearClient
 
 
@@ -421,7 +416,7 @@ class LinearQueries:
 
     async def list_comments_page(
         self,
-        filter: dict[str, Any] | None = None,  # noqa: A002
+        filter: CommentFilter | None = None,  # noqa: A002
         first: int = 50,
         after: str | None = None,
         *,
@@ -430,8 +425,9 @@ class LinearQueries:
         """Fetch one page of comments across the whole workspace.
 
         Args:
-            filter: A Linear ``CommentFilter`` as a plain ``dict[str, Any]``, e.g.
-                ``{"body": {"contains": email_id}}``, applied server-side.
+            filter: A Linear ``CommentFilter`` model, e.g.
+                ``CommentFilter(body=StringComparator(contains=email_id))``, applied
+                server-side.
             first: Page size.
             after: Cursor from a previous page's ``page_info.end_cursor``.
             include_archived: Whether to include archived comments.
@@ -455,7 +451,7 @@ class LinearQueries:
 
     def iter_comments(
         self,
-        filter: dict[str, Any] | None = None,  # noqa: A002
+        filter: CommentFilter | None = None,  # noqa: A002
         *,
         page_size: int = 50,
         limit: int | None = None,
@@ -481,7 +477,7 @@ class LinearQueries:
         after: str | None = None,
         *,
         include_archived: bool = False,
-        filter: dict[str, Any] | None = None,  # noqa: A002
+        filter: CommentFilter | None = None,  # noqa: A002
     ) -> ListIssueCommentsResultIssueComments:
         """Fetch one cursor page of issue comments, including author context.
 
@@ -490,8 +486,9 @@ class LinearQueries:
             first: Maximum comments to return.
             after: Cursor from a previous page's ``page_info.end_cursor``.
             include_archived: Whether to include archived comments.
-            filter: A Linear ``CommentFilter`` as a plain ``dict[str, Any]``, e.g.
-                ``{"body": {"contains": "deploy"}}``, applied server-side.
+            filter: A Linear ``CommentFilter`` model, e.g.
+                ``CommentFilter(body=StringComparator(contains="deploy"))``, applied
+                server-side.
 
         Returns:
             The page with typed comment nodes and cursor metadata. A missing issue
@@ -536,7 +533,7 @@ class LinearQueries:
         page_size: int = 50,
         limit: int | None = None,
         include_archived: bool = False,
-        filter: dict[str, Any] | None = None,  # noqa: A002
+        filter: CommentFilter | None = None,  # noqa: A002
     ) -> AsyncIterator[IssueContextCommentFields]:
         """Iterate every comment on an issue, following cursors automatically.
 
@@ -757,14 +754,14 @@ class LinearQueries:
             A list of issues. Use :meth:`list_issues_page` when you need the cursor.
         """
         page = await self.list_issues_page(
-            {"team": {"id": {"eq": team_id}}},
+            IssueFilter(team=TeamFilter(id=IDComparator(eq=team_id))),
             first=first,
         )
         return page.nodes
 
     async def list_issues_page(
         self,
-        filter: IssueFilter | dict[str, Any] | None = None,  # noqa: A002
+        filter: IssueFilter | None = None,  # noqa: A002
         first: int = 50,
         after: str | None = None,
         order_by: PaginationOrderBy | None = None,
@@ -774,17 +771,10 @@ class LinearQueries:
         """List a filtered page of issues, with cursor metadata.
 
         Args:
-            filter: A Linear ``IssueFilter`` — either a typed
-                ``gtm_linear._generated_filters.IssueFilter`` model (unknown
-                keys raise ``ValidationError`` client-side) or a plain
-                ``dict[str, Any]``, e.g. ``{"team": {"id": {"eq": team_id}}}``.
-                Dict keys are GraphQL wire keys, passed unchanged (for
-                example, ``in`` and ``nin``); Linear validates the full filter
-                grammar server-side. Title, label, attachment and
-                creator filters are all plain dict entries, e.g.
-                ``{"title": {"containsIgnoreCase": "invoice"},
-                "labels": {"some": {"name": {"eq": "inbox"}}},
-                "attachments": {"some": {"url": {"eq": url}}}}``.
+            filter: A typed ``gtm_linear._generated_filters.IssueFilter``, e.g.
+                ``IssueFilter(team=TeamFilter(id=IDComparator(eq=team_id)))``.
+                Unknown fields fail type checking and raise ``ValidationError``.
+                Linear validates the full filter grammar server-side.
             first: Page size.
             after: Cursor from a previous page's ``page_info.end_cursor``.
             order_by: Sort field.
@@ -794,7 +784,7 @@ class LinearQueries:
             The page: ``.nodes`` and ``.page_info``.
         """
         variables = ListIssuesVariables(
-            filter=_dump_issue_filter(filter),
+            filter=filter,
             first=first,
             after=after,
             include_archived=include_archived,
@@ -813,7 +803,7 @@ class LinearQueries:
 
     async def list_issue_details_page(
         self,
-        filter: IssueFilter | dict[str, Any] | None = None,  # noqa: A002
+        filter: IssueFilter | None = None,  # noqa: A002
         first: int = 50,
         after: str | None = None,
         order_by: PaginationOrderBy | None = None,
@@ -828,9 +818,7 @@ class LinearQueries:
         all in one request.
 
         Args:
-            filter: A Linear ``IssueFilter``, as a typed
-                ``gtm_linear._generated_filters.IssueFilter`` model or a plain
-                ``dict[str, Any]``.
+            filter: A typed ``gtm_linear._generated_filters.IssueFilter``.
             first: Page size.
             after: Cursor from a previous page's ``page_info.end_cursor``.
             order_by: Sort field.
@@ -840,7 +828,7 @@ class LinearQueries:
             The page: ``.nodes`` and ``.page_info``.
         """
         variables = ListIssueDetailsVariables(
-            filter=_dump_issue_filter(filter),
+            filter=filter,
             first=first,
             after=after,
             include_archived=include_archived,
@@ -856,7 +844,7 @@ class LinearQueries:
 
     def iter_issue_details(
         self,
-        filter: IssueFilter | dict[str, Any] | None = None,  # noqa: A002
+        filter: IssueFilter | None = None,  # noqa: A002
         *,
         page_size: int = 50,
         limit: int | None = None,
@@ -903,7 +891,7 @@ class LinearQueries:
             The page: ``.nodes`` and ``.page_info``.
         """
         variables = ListWorkflowStatesVariables(
-            filter={"team": {"id": {"eq": team_id}}},
+            filter=WorkflowStateFilter(team=TeamFilter(id=IDComparator(eq=team_id))),
             first=first,
             after=after,
             include_archived=include_archived,
@@ -991,12 +979,14 @@ class LinearQueries:
             The page: ``.nodes`` and ``.page_info``.
         """
         variables = ListIssueLabelsVariables(
-            filter={
-                "or": [
-                    {"team": {"id": {"eq": team_id}}},
-                    {"team": {"null": True}},
+            filter=IssueLabelFilter(
+                or_=[
+                    IssueLabelFilter(
+                        team=NullableTeamFilter(id=IDComparator(eq=team_id)),
+                    ),
+                    IssueLabelFilter(team=NullableTeamFilter(null=True)),
                 ],
-            },
+            ),
             first=first,
             after=after,
             include_archived=include_archived,
@@ -1214,7 +1204,11 @@ class LinearQueries:
             FIND_ISSUES_BY_ATTACHMENT_URL,
             dump_variables(
                 FindIssuesByAttachmentUrlVariables(
-                    filter={"attachments": {"some": {"url": {"eq": url}}}},
+                    filter=IssueFilter(
+                        attachments=AttachmentCollectionFilter(
+                            some=AttachmentFilter(url=StringComparator(eq=url)),
+                        ),
+                    ),
                     first=first,
                     after=after,
                     include_archived=include_archived,
@@ -1283,9 +1277,13 @@ class LinearQueries:
             The project, or None if none matches. Project names are not unique;
             when several match, Linear's first result is returned.
         """
-        project_filter: dict[str, Any] = {"name": {"eqIgnoreCase": name}}
+        project_filter = ProjectFilter(
+            name=StringComparator(eq_ignore_case=name),
+        )
         if team_id is not None:
-            project_filter["accessibleTeams"] = {"id": {"eq": team_id}}
+            project_filter.accessible_teams = TeamCollectionFilter(
+                id=IDComparator(eq=team_id),
+            )
         data = await self._client.execute_async(
             RESOLVE_PROJECT,
             dump_variables(
@@ -1308,13 +1306,15 @@ class LinearQueries:
             RESOLVE_USER,
             dump_variables(
                 CliResolveUserVariables(
-                    filter={
-                        "or": [
-                            {"name": {"eqIgnoreCase": query}},
-                            {"displayName": {"eqIgnoreCase": query}},
-                            {"email": {"eqIgnoreCase": query}},
+                    filter=UserFilter(
+                        or_=[
+                            UserFilter(name=StringComparator(eq_ignore_case=query)),
+                            UserFilter(
+                                display_name=StringComparator(eq_ignore_case=query),
+                            ),
+                            UserFilter(email=StringComparator(eq_ignore_case=query)),
                         ],
-                    },
+                    ),
                 ),
             ),
         )
@@ -1347,17 +1347,30 @@ class LinearQueries:
                 RESOLVE_LABEL,
                 dump_variables(
                     CliResolveLabelVariables(
-                        filter={
-                            "and": [
-                                {"or": [{"name": {"eqIgnoreCase": n}} for n in names]},
-                                {
-                                    "or": [
-                                        {"team": {"id": {"eq": team_id}}},
-                                        {"team": {"null": True}},
+                        filter=IssueLabelFilter(
+                            and_=[
+                                IssueLabelFilter(
+                                    or_=[
+                                        IssueLabelFilter(
+                                            name=StringComparator(eq_ignore_case=n),
+                                        )
+                                        for n in names
                                     ],
-                                },
+                                ),
+                                IssueLabelFilter(
+                                    or_=[
+                                        IssueLabelFilter(
+                                            team=NullableTeamFilter(
+                                                id=IDComparator(eq=team_id),
+                                            ),
+                                        ),
+                                        IssueLabelFilter(
+                                            team=NullableTeamFilter(null=True),
+                                        ),
+                                    ],
+                                ),
                             ],
-                        },
+                        ),
                         after=cursor,
                         first=50,
                     ),
@@ -1416,7 +1429,7 @@ class LinearQueries:
         first: int = 50,
         after: str | None = None,
         *,
-        filter: IssueFilter | dict[str, Any] | None = None,  # noqa: A002
+        filter: IssueFilter | None = None,  # noqa: A002
     ) -> SearchIssuesResultSearchIssues:
         """Full-text search for issues.
 
@@ -1424,9 +1437,8 @@ class LinearQueries:
             term: The search term.
             first: Page size.
             after: Cursor from a previous page's ``page_info.end_cursor``.
-            filter: A Linear ``IssueFilter``, as a typed
-                ``gtm_linear._generated_filters.IssueFilter`` model or a plain
-                ``dict[str, Any]``, e.g. ``{"team": {"key": {"eq": "ENG"}}}``;
+            filter: A typed ``gtm_linear._generated_filters.IssueFilter``, e.g.
+                ``IssueFilter(team=TeamFilter(key=StringComparator(eq="ENG")))``;
                 results outside it are never returned.
 
         Returns:
@@ -1443,7 +1455,7 @@ class LinearQueries:
                     term=term,
                     first=first,
                     after=after,
-                    filter=_dump_issue_filter(filter),
+                    filter=filter,
                 ),
             ),
         )
@@ -1482,7 +1494,7 @@ class LinearQueries:
 
     def iter_issues(
         self,
-        filter: IssueFilter | dict[str, Any] | None = None,  # noqa: A002
+        filter: IssueFilter | None = None,  # noqa: A002
         *,
         page_size: int = 50,
         limit: int | None = None,
@@ -1492,9 +1504,7 @@ class LinearQueries:
         """Iterate every issue matching a filter, following cursors automatically.
 
         Args:
-            filter: A Linear ``IssueFilter``, as a typed
-                ``gtm_linear._generated_filters.IssueFilter`` model or a plain
-                ``dict[str, Any]`` mapping.
+            filter: A typed ``gtm_linear._generated_filters.IssueFilter``.
             page_size: How many issues to request per round trip.
             limit: Stop after this many issues. None fetches everything.
             order_by: Sort field.
@@ -1538,7 +1548,7 @@ class LinearQueries:
             An async iterator over the team's issues.
         """
         return self.iter_issues(
-            {"team": {"id": {"eq": team_id}}},
+            IssueFilter(team=TeamFilter(id=IDComparator(eq=team_id))),
             page_size=page_size,
             limit=limit,
         )
@@ -1549,7 +1559,7 @@ class LinearQueries:
         *,
         page_size: int = 50,
         limit: int | None = None,
-        filter: IssueFilter | dict[str, Any] | None = None,  # noqa: A002
+        filter: IssueFilter | None = None,  # noqa: A002
     ) -> AsyncIterator[IssueSearchResultFields]:
         """Iterate every search hit, following cursors automatically.
 
@@ -1557,9 +1567,7 @@ class LinearQueries:
             term: The search term.
             page_size: How many results to request per round trip.
             limit: Stop after this many results.
-            filter: A Linear ``IssueFilter``, as a typed
-                ``gtm_linear._generated_filters.IssueFilter`` model or a plain
-                ``dict[str, Any]``.
+            filter: A typed ``gtm_linear._generated_filters.IssueFilter``.
 
         Returns:
             An async iterator over search results.

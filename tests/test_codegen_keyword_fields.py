@@ -11,6 +11,7 @@ import importlib
 import pkgutil
 
 import gtm_linear._generated as generated
+import gtm_linear._generated_filters as filters
 from scripts.pydantic_plugin import _keyword_alias
 
 
@@ -30,8 +31,10 @@ def test_keyword_alias_handles_required_field() -> None:
 
 def test_generated_keyword_fields_round_trip_wire_name() -> None:
     seen = 0
+    modules = [filters]
     for info in pkgutil.iter_modules(generated.__path__):
-        module = importlib.import_module(f"{generated.__name__}.{info.name}")
+        modules.append(importlib.import_module(f"{generated.__name__}.{info.name}"))
+    for module in modules:
         for obj in vars(module).values():
             fields = getattr(obj, "model_fields", None)
             if not fields or "in_" not in fields:
