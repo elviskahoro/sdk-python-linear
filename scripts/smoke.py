@@ -28,6 +28,11 @@ from gtm_linear import (  # noqa: E402
     LinearMutations,
     LinearQueries,
 )
+from gtm_linear._generated_filters import (  # noqa: E402
+    IDComparator,
+    IssueFilter,
+    TeamFilter,
+)
 
 
 async def main() -> None:
@@ -66,7 +71,7 @@ async def main() -> None:
         print(f"get_team_by_key: {team.key} ({team.name})")
 
         page = await queries.list_issues_page(
-            {"team": {"id": {"eq": team.id}}},
+            IssueFilter(team=TeamFilter(id=IDComparator(eq=team.id))),
             first=5,
         )
         print(f"list_issues_page: {len(page.nodes)} returned")

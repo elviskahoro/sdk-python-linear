@@ -60,7 +60,7 @@ exclude = ["graphql", "ruff", "strawberry", "tomllib"]
 path = "scripts"
 layer = "tooling"
 visibility = []
-depends_on = ["gtm_linear"]
+depends_on = ["gtm_linear", "gtm_linear._generated_filters"]
 
 [[modules]]
 path = "gtm_linear"
@@ -91,7 +91,13 @@ depends_on = ["gtm_linear.models"]
 [[modules]]
 path = "gtm_linear._generated_filters"
 layer = "generated"
-visibility = ["gtm_linear.queries", "gtm_linear.workflow"]
+visibility = [
+  "gtm_linear.cli",
+  "gtm_linear.mutations",
+  "gtm_linear.queries",
+  "gtm_linear.workflow",
+  "scripts",
+]
 depends_on = ["gtm_linear.models"]
 
 [[modules]]
@@ -101,6 +107,7 @@ visibility = []
 depends_on = [
   "gtm_linear",
   "gtm_linear._generated",
+  "gtm_linear._generated_filters",
   "gtm_linear.agent_search",
   "gtm_linear.entity_resolution",
   "gtm_linear.exceptions",
@@ -165,6 +172,7 @@ layer = "operations"
 visibility = ["gtm_linear", "gtm_linear.workflow"]
 depends_on = [
   "gtm_linear._generated",
+  "gtm_linear._generated_filters",
   "gtm_linear.client",
   "gtm_linear.exceptions",
   "gtm_linear.models",

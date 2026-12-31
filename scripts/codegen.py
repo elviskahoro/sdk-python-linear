@@ -131,6 +131,10 @@ def _import_block(body: str) -> str:
     for name, module in KNOWN_IMPORTS.items():
         if re.search(rf"\b{name}\b", code):
             by_module.setdefault(module, set()).add(name)
+    # Typed filters are imported from gen_filters' package, not defined here.
+    defined = set(re.findall(r"^class (\w+)", code, flags=re.MULTILINE))
+    for name in set(re.findall(r"\b[A-Z]\w*Filter\b", code)) - defined:
+        by_module.setdefault("gtm_linear._generated_filters", set()).add(name)
     return "".join(
         f"from {module} import {', '.join(sorted(names))}\n"
         for module, names in sorted(by_module.items())
@@ -256,6 +260,11 @@ def _compose(path: Path, fragments: dict[str, gql_ast.FragmentDefinitionNode]) -
     return print_ast(document)
 
 
+def _typed_filter(name: str) -> bool:
+    """Linear's filter inputs; their typed models live in ``_generated_filters``."""
+    return name.endswith("Filter")
+
+
 def _collect(
     schema: GraphQLSchema,
     operations: list[tuple[str, str]],
@@ -278,6 +287,10 @@ def _collect(
         if name in seen:
             return
         seen.add(name)
+        if isinstance(type_, GraphQLInputObjectType) and _typed_filter(name):
+            # Typed by gen_filters.py: declared as a scalar, not expanded here.
+            whole.add(name)
+            return
         if isinstance(type_, GraphQLInputObjectType):
             whole.add(name)
             for field in type_.fields.values():
@@ -349,6 +362,9 @@ def _prune(
     chunks: list[str] = []
     for name in sorted(whole):
         if name in BUILTIN_SCALARS or name.startswith("__"):
+            continue
+        if _typed_filter(name):
+            chunks.append(f"scalar {name}")
             continue
         type_ = schema.get_type(name)
         if type_ is not None:

@@ -142,6 +142,12 @@ from ._generated.UpdateIssueStateLabels import (
     UpdateIssueStateLabelsResult,
     UpdateIssueStateLabelsVariables,
 )
+from ._generated_filters import (
+    IDComparator,
+    IssueLabelFilter,
+    NullableTeamFilter,
+    StringComparator,
+)
 from .exceptions import LinearStorageError
 from .models import dump_variables
 
@@ -549,17 +555,25 @@ class LinearMutations:
             RESOLVE_LABEL,
             dump_variables(
                 CliResolveLabelVariables(
-                    filter={
-                        "and": [
-                            {"name": {"eqIgnoreCase": name}},
-                            {
-                                "or": [
-                                    {"team": {"id": {"eq": team_id}}},
-                                    {"team": {"null": True}},
+                    filter=IssueLabelFilter(
+                        and_=[
+                            IssueLabelFilter(
+                                name=StringComparator(eq_ignore_case=name),
+                            ),
+                            IssueLabelFilter(
+                                or_=[
+                                    IssueLabelFilter(
+                                        team=NullableTeamFilter(
+                                            id=IDComparator(eq=team_id),
+                                        ),
+                                    ),
+                                    IssueLabelFilter(
+                                        team=NullableTeamFilter(null=True),
+                                    ),
                                 ],
-                            },
+                            ),
                         ],
-                    },
+                    ),
                     first=50,
                 ),
             ),
