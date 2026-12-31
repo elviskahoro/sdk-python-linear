@@ -309,6 +309,9 @@ async def test_get_issue_returns_parsed_issue() -> None:
     assert isinstance(issue.priority, float)
     assert issue.assignee is not None
     assert issue.assignee.email == "alice@example.com"
+    # #392: IssueFields selects createdAt/updatedAt, like IssueDetailFields.
+    assert issue.created_at.isoformat() == "2026-01-01T00:00:00+00:00"
+    assert issue.updated_at.isoformat() == "2026-01-02T00:00:00+00:00"
 
 
 async def test_get_issue_returns_none_when_missing() -> None:

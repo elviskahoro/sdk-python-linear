@@ -117,6 +117,8 @@ fields = [
   "url",
   "priority",
   "dueDate",
+  "createdAt",
+  "updatedAt",
 ]
 # A string value spreads that fragment; list values are inlined.
 [fragments.IssueFields.expand]
