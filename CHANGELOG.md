@@ -6,6 +6,24 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- **Breaking (static typing):** filter arguments on `LinearQueries`, `LinearMutations`,
+  `LinearWorkflow` and the CLI's list, iterate, search and resolve paths now take the
+  typed models in `gtm_linear._generated_filters` (`IssueFilter`, `TeamFilter`,
+  `CommentFilter`, `ProjectFilter`, ...) instead of `dict[str, Any]`. Build filters with
+  the models, e.g. `IssueFilter(team=TeamFilter(id=IDComparator(eq=team_id)))`.
+  Misspelled fields are now caught by pyright and pyrefly. Runtime still accepts dicts
+  (they are validated into the models), so only static typing breaks.
+- Filter models reject unknown fields (`extra="forbid"`). Python-keyword fields
+  (`and_`, `or_`, `in_`) serialize to their Linear names (`and`, `or`, `in`).
+
+### Fixed
+
+- Codegen no longer stubs Linear's filter inputs as `dict[str, Any]`. This
+  relies on strawberry-graphql 0.350.4 (strawberry-graphql/strawberry#4758), and the
+  strawberry floor is now `>=0.350.4`.
+
 ## [0.17.0] - 2026-12-15
 
 ### Added
