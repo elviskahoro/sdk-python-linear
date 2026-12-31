@@ -119,6 +119,22 @@ from ._generated.CreateIssue import IssueCreateInput
 from ._generated.ListIssues import PaginationOrderBy
 from ._generated.UpdateIssue import IssueUpdateInput
 from ._generated.fragments import IssueSearchResultFields
+from ._generated_filters import (
+    BooleanComparator,
+    IDComparator,
+    IssueFilter,
+    IssueLabelCollectionFilter,
+    IssueLabelFilter,
+    NullableNumberComparator,
+    NullableProjectFilter,
+    NullableTeamFilter,
+    NullableUserFilter,
+    ProjectFilter,
+    StringComparator,
+    TeamFilter,
+    UserFilter,
+    WorkflowStateFilter,
+)
 from .agent_search import (
     dedupe_issues_by_id,
     expand_query_terms,
@@ -647,7 +663,9 @@ def _resolve_team_by_key_or_name(
     nodes = _lookup_nodes(
         linear,
         CLI_RESOLVE_TEAM_NAME,
-        CliResolveTeamNameVariables(filter={"name": {"eqIgnoreCase": value}}),
+        CliResolveTeamNameVariables(
+            filter=TeamFilter(name=StringComparator(eq_ignore_case=value)),
+        ),
         CliResolveTeamNameResult,
         "teams",
     )
@@ -692,18 +710,18 @@ def _search_state_filter(
     team_id: str,
     team_key: str,
     state: str,
-) -> dict[str, Any]:
+) -> WorkflowStateFilter:
     """Filter by exact state name; fall back to a state type like ``started``."""
     states = list(linear.iter_workflow_states(team_id, page_size=MAX_PAGE_SIZE))
     if state in {s.name for s in states}:
-        return {"name": {"eq": state}}
+        return WorkflowStateFilter(name=StringComparator(eq=state))
     # Gate the type fallback on the types the team's workflow actually uses
     # rather than a client-side allowlist: Linear exposes state types as open
     # strings (the SDL documents ``duplicate`` beyond the common six), so a
     # fixed list would reject real types, and anything matching no state
     # still has to fail before the search request.
     if state.lower() in {s.type for s in states}:
-        return {"type": {"eq": state.lower()}}
+        return WorkflowStateFilter(type=StringComparator(eq=state.lower()))
     error_msg = f"unknown workflow state {state!r} for team {team_key}"
     raise typer.BadParameter(error_msg, param_hint="--state")
 
@@ -717,29 +735,35 @@ def _build_team_issue_filter(
     priority: int | None,
     assignee: str | None,
     label: str | None,
-) -> dict[str, Any]:
+) -> IssueFilter:
     """Build and validate a Linear IssueFilter for the CLI's team listing."""
-    issue_filter: dict[str, Any] = {"team": {"id": {"eq": team_id}}}
+    issue_filter = IssueFilter(team=TeamFilter(id=IDComparator(eq=team_id)))
     if state == State.open.value:
-        issue_filter["state"] = {"type": {"nin": ["completed", "canceled"]}}
+        issue_filter.state = WorkflowStateFilter(
+            type=StringComparator(nin=["completed", "canceled"]),
+        )
     elif state != State.all.value:
         _require_workflow_state(linear, team_id, team_key, state)
-        issue_filter["state"] = {"name": {"eq": state}}
+        issue_filter.state = WorkflowStateFilter(name=StringComparator(eq=state))
     if priority is not None:
-        issue_filter["priority"] = {"eq": priority}
+        issue_filter.priority = NullableNumberComparator(eq=float(priority))
     if assignee is not None:
         if assignee.casefold() == "me":
-            issue_filter["assignee"] = {"isMe": {"eq": True}}
+            issue_filter.assignee = NullableUserFilter(is_me=BooleanComparator(eq=True))
         else:
-            issue_filter["assignee"] = {"displayName": {"eq": assignee}}
+            issue_filter.assignee = NullableUserFilter(
+                display_name=StringComparator(eq=assignee),
+            )
     if label is not None:
-        issue_filter["labels"] = {"some": {"name": {"eq": label}}}
+        issue_filter.labels = IssueLabelCollectionFilter(
+            some=IssueLabelFilter(name=StringComparator(eq=label)),
+        )
     return issue_filter
 
 
 def _read_team_issue_results(
     linear: LinearWorkflow,
-    issue_filter: dict[str, Any],
+    issue_filter: IssueFilter,
     *,
     fetch_all: bool,
     limit: int | None,
@@ -765,7 +789,7 @@ def _read_search_results(
     linear: LinearWorkflow,
     term: str,
     *,
-    issue_filter: dict[str, Any] | None,
+    issue_filter: IssueFilter | None,
     fetch_all: bool,
     limit: int | None,
 ) -> tuple[Sequence[IssueLike], bool, LinearPaginationError | None]:
@@ -801,7 +825,7 @@ def _collect_thorough_search(
     linear: LinearWorkflow,
     queries: Sequence[str],
     *,
-    issue_filter: dict[str, Any] | None,
+    issue_filter: IssueFilter | None,
     fetch_all: bool,
     limit: int | None,
     team_scope: tuple[str, str, str] | None,
@@ -1466,13 +1490,13 @@ def _resolve_user(linear: LinearWorkflow, value: str, option: str) -> str:
         linear,
         CLI_RESOLVE_USER,
         CliResolveUserVariables(
-            filter={
-                "or": [
-                    {"name": {"eqIgnoreCase": value}},
-                    {"displayName": {"eqIgnoreCase": value}},
-                    {"email": {"eqIgnoreCase": value}},
+            filter=UserFilter(
+                or_=[
+                    UserFilter(name=StringComparator(eq_ignore_case=value)),
+                    UserFilter(display_name=StringComparator(eq_ignore_case=value)),
+                    UserFilter(email=StringComparator(eq_ignore_case=value)),
                 ],
-            },
+            ),
         ),
         CliResolveUserResult,
         "users",
@@ -1484,13 +1508,21 @@ def _resolve_user(linear: LinearWorkflow, value: str, option: str) -> str:
                 linear,
                 CLI_RESOLVE_USER,
                 CliResolveUserVariables(
-                    filter={
-                        "or": [
-                            {"name": {"containsIgnoreCase": needle}},
-                            {"displayName": {"containsIgnoreCase": needle}},
-                            {"email": {"containsIgnoreCase": needle}},
+                    filter=UserFilter(
+                        or_=[
+                            UserFilter(
+                                name=StringComparator(contains_ignore_case=needle),
+                            ),
+                            UserFilter(
+                                display_name=StringComparator(
+                                    contains_ignore_case=needle,
+                                ),
+                            ),
+                            UserFilter(
+                                email=StringComparator(contains_ignore_case=needle),
+                            ),
                         ],
-                    },
+                    ),
                 ),
                 CliResolveUserResult,
                 "users",
@@ -1575,7 +1607,9 @@ def _resolve_project(linear: LinearWorkflow, value: str, option: str) -> str:
     nodes = _lookup_nodes(
         linear,
         CLI_RESOLVE_PROJECT,
-        CliResolveProjectVariables(filter={"name": {"eqIgnoreCase": value}}),
+        CliResolveProjectVariables(
+            filter=ProjectFilter(name=StringComparator(eq_ignore_case=value)),
+        ),
         CliResolveProjectResult,
         "projects",
     )
@@ -1622,12 +1656,14 @@ def _team_label_pages(linear: LinearWorkflow, team_id: str) -> list[dict[str, An
             CLI_RESOLVE_LABEL,
             dump_variables(
                 CliResolveLabelVariables(
-                    filter={
-                        "or": [
-                            {"team": {"id": {"eq": team_id}}},
-                            {"team": {"null": True}},
+                    filter=IssueLabelFilter(
+                        or_=[
+                            IssueLabelFilter(
+                                team=NullableTeamFilter(id=IDComparator(eq=team_id)),
+                            ),
+                            IssueLabelFilter(team=NullableTeamFilter(null=True)),
                         ],
-                    },
+                    ),
                     after=cursor,
                     first=MAX_PAGE_SIZE,
                 ),
@@ -3552,22 +3588,22 @@ def search(
         raise typer.BadParameter(error_msg, param_hint="--state")
     queries = expand_query_terms(term, also)
     with _workflow() as linear:
-        issue_filter: dict[str, Any] | None = None
+        issue_filter: IssueFilter | None = None
         team_scope: tuple[str, str, str] | None = None
         if project_value is not None:
             project_id = _lookup_project(linear, project_value, "--project")["id"]
-            issue_filter = {"project": {"id": {"eq": project_id}}}
+            issue_filter = IssueFilter(
+                project=NullableProjectFilter(id=IDComparator(eq=project_id)),
+            )
         if team is not None:
             team_id, team_key = _resolve_team_by_key_or_name(linear, team)
             team_record = linear.get_team(team_id)
             team_name = team_record.name if team_record is not None else team
             team_scope = (team_id, team_key, team_name)
-            issue_filter = {
-                **(issue_filter or {}),
-                "team": {"id": {"eq": team_id}},
-            }
+            issue_filter = issue_filter or IssueFilter()
+            issue_filter.team = TeamFilter(id=IDComparator(eq=team_id))
             if state_value is not None:
-                issue_filter["state"] = _search_state_filter(
+                issue_filter.state = _search_state_filter(
                     linear,
                     team_id,
                     team_key,
@@ -3898,7 +3934,7 @@ def project_issues(
         project_id = _lookup_project(linear, ref, "REF")["id"]
         found, complete, pagination_error = _read_team_issue_results(
             linear,
-            {"project": {"id": {"eq": project_id}}},
+            IssueFilter(project=NullableProjectFilter(id=IDComparator(eq=project_id))),
             fetch_all=fetch_all,
             limit=limit,
         )

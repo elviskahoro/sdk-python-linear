@@ -4,9 +4,16 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import AsyncIterator, Awaitable, Callable, Iterator, Mapping
-from typing import TYPE_CHECKING, Any, Self, TypeVar
+from typing import TYPE_CHECKING, Self, TypeVar
 
 from ._generated.ListIssues import PaginationOrderBy
+from ._generated_filters import (
+    IDComparator,
+    IssueFilter,
+    StringComparator,
+    TeamFilter,
+    WorkflowStateFilter,
+)
 from .client import DEFAULT_TIMEOUT, LinearClient
 from .mutations import LinearMutations, StoragePut
 from .queries import LinearQueries
@@ -46,7 +53,7 @@ if TYPE_CHECKING:
         UserLookupFields,
         WorkflowStateFields,
     )
-    from ._generated_filters import IssueFilter
+    from ._generated_filters import CommentFilter
 
 
 T = TypeVar("T")
@@ -535,7 +542,7 @@ class LinearWorkflow:
 
     async def list_issues_page_async(
         self,
-        filter: IssueFilter | dict[str, Any] | None = None,  # noqa: A002
+        filter: IssueFilter | None = None,  # noqa: A002
         first: int = 50,
         after: str | None = None,
         order_by: PaginationOrderBy | None = None,
@@ -552,7 +559,7 @@ class LinearWorkflow:
 
     async def list_comments_page_async(
         self,
-        filter: dict[str, Any] | None = None,  # noqa: A002
+        filter: CommentFilter | None = None,  # noqa: A002
         first: int = 50,
         after: str | None = None,
         *,
@@ -568,7 +575,7 @@ class LinearWorkflow:
     @_sync_doc(LinearQueries.list_comments_page)
     def list_comments_page(
         self,
-        filter: dict[str, Any] | None = None,  # noqa: A002
+        filter: CommentFilter | None = None,  # noqa: A002
         first: int = 50,
         after: str | None = None,
         *,
@@ -585,7 +592,7 @@ class LinearWorkflow:
 
     def iter_comments_async(
         self,
-        filter: dict[str, Any] | None = None,  # noqa: A002
+        filter: CommentFilter | None = None,  # noqa: A002
         *,
         page_size: int = 50,
         limit: int | None = None,
@@ -600,7 +607,7 @@ class LinearWorkflow:
 
     def iter_comments(
         self,
-        filter: dict[str, Any] | None = None,  # noqa: A002
+        filter: CommentFilter | None = None,  # noqa: A002
         *,
         page_size: int = 50,
         limit: int | None = None,
@@ -620,7 +627,7 @@ class LinearWorkflow:
         issue_id: str,
         first: int = 50,
         after: str | None = None,
-        filter: dict[str, Any] | None = None,  # noqa: A002
+        filter: CommentFilter | None = None,  # noqa: A002
     ) -> ListIssueCommentsResultIssueComments:
         return await self._queries.list_issue_comments_page(
             issue_id,
@@ -632,7 +639,7 @@ class LinearWorkflow:
     @_sync_doc(LinearQueries.list_issues_page)
     def list_issues_page(
         self,
-        filter: IssueFilter | dict[str, Any] | None = None,  # noqa: A002
+        filter: IssueFilter | None = None,  # noqa: A002
         first: int = 50,
         after: str | None = None,
         order_by: PaginationOrderBy | None = None,
@@ -657,10 +664,12 @@ class LinearWorkflow:
     ) -> list[IssueFields]:
         """List a team's unfinished issues, newest updated first."""
         page = await self.list_issues_page_async(
-            {
-                "team": {"id": {"eq": team_id}},
-                "state": {"type": {"nin": ["completed", "canceled"]}},
-            },
+            IssueFilter(
+                team=TeamFilter(id=IDComparator(eq=team_id)),
+                state=WorkflowStateFilter(
+                    type=StringComparator(nin=["completed", "canceled"]),
+                ),
+            ),
             first=first,
             order_by=PaginationOrderBy.updatedAt,
         )
@@ -695,7 +704,7 @@ class LinearWorkflow:
         first: int = 50,
         after: str | None = None,
         *,
-        filter: IssueFilter | dict[str, Any] | None = None,  # noqa: A002
+        filter: IssueFilter | None = None,  # noqa: A002
     ) -> SearchIssuesResultSearchIssues:
         return await self._queries.search_issues(term, first, after, filter=filter)
 
@@ -706,7 +715,7 @@ class LinearWorkflow:
         first: int = 50,
         after: str | None = None,
         *,
-        filter: IssueFilter | dict[str, Any] | None = None,  # noqa: A002
+        filter: IssueFilter | None = None,  # noqa: A002
     ) -> SearchIssuesResultSearchIssues:
         return self._run(self.search_issues_async(term, first, after, filter=filter))
 
@@ -726,7 +735,7 @@ class LinearWorkflow:
 
     def iter_issues_async(
         self,
-        filter: IssueFilter | dict[str, Any] | None = None,  # noqa: A002
+        filter: IssueFilter | None = None,  # noqa: A002
         *,
         page_size: int = 50,
         limit: int | None = None,
@@ -743,7 +752,7 @@ class LinearWorkflow:
 
     def iter_issues(
         self,
-        filter: IssueFilter | dict[str, Any] | None = None,  # noqa: A002
+        filter: IssueFilter | None = None,  # noqa: A002
         *,
         page_size: int = 50,
         limit: int | None = None,
@@ -768,7 +777,7 @@ class LinearWorkflow:
 
     async def list_issue_details_page_async(
         self,
-        filter: IssueFilter | dict[str, Any] | None = None,  # noqa: A002
+        filter: IssueFilter | None = None,  # noqa: A002
         first: int = 50,
         after: str | None = None,
         order_by: PaginationOrderBy | None = None,
@@ -786,7 +795,7 @@ class LinearWorkflow:
     @_sync_doc(LinearQueries.list_issue_details_page)
     def list_issue_details_page(
         self,
-        filter: IssueFilter | dict[str, Any] | None = None,  # noqa: A002
+        filter: IssueFilter | None = None,  # noqa: A002
         first: int = 50,
         after: str | None = None,
         order_by: PaginationOrderBy | None = None,
@@ -805,7 +814,7 @@ class LinearWorkflow:
 
     def iter_issue_details_async(
         self,
-        filter: IssueFilter | dict[str, Any] | None = None,  # noqa: A002
+        filter: IssueFilter | None = None,  # noqa: A002
         *,
         page_size: int = 50,
         limit: int | None = None,
@@ -822,7 +831,7 @@ class LinearWorkflow:
 
     def iter_issue_details(
         self,
-        filter: IssueFilter | dict[str, Any] | None = None,  # noqa: A002
+        filter: IssueFilter | None = None,  # noqa: A002
         *,
         page_size: int = 50,
         limit: int | None = None,
@@ -860,7 +869,7 @@ class LinearWorkflow:
     ) -> Iterator[IssueFields]:
         """Sync team-issue iterator. See :meth:`iter_issues` for the materialization caveat."""
         return self.iter_issues(
-            {"team": {"id": {"eq": team_id}}},
+            IssueFilter(team=TeamFilter(id=IDComparator(eq=team_id))),
             page_size=page_size,
             limit=limit,
         )
@@ -871,7 +880,7 @@ class LinearWorkflow:
         *,
         page_size: int = 50,
         limit: int | None = None,
-        filter: IssueFilter | dict[str, Any] | None = None,  # noqa: A002
+        filter: IssueFilter | None = None,  # noqa: A002
     ) -> AsyncIterator[IssueSearchResultFields]:
         return self._queries.iter_search_issues(
             term,
@@ -886,7 +895,7 @@ class LinearWorkflow:
         *,
         page_size: int = 50,
         limit: int | None = None,
-        filter: IssueFilter | dict[str, Any] | None = None,  # noqa: A002
+        filter: IssueFilter | None = None,  # noqa: A002
     ) -> Iterator[IssueSearchResultFields]:
         """Sync search wrapper that materializes every page before yielding.
 
